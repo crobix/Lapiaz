@@ -28,6 +28,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import java.io.ByteArrayInputStream
 import java.io.IOException
 
@@ -50,6 +52,9 @@ class MainActivity : Activity() {
     /** Réponse attendue par la carte pendant qu'Android demande l'accès à la position. */
     private var attentePosition: ((Boolean) -> Unit)? = null
     private val boussole = Boussole()
+    /** Une feuille (réglages, bulletin…) est ouverte sur la carte : le retour d'Android la ferme au lieu de quitter. */
+    private var feuilleOuverte = false
+    private val retour by lazy { OnBackInvokedCallback { fermerFeuille() } }
     private val miseAJour by lazy { MiseAJour(this) }
 
     override fun onCreate(etat: Bundle?) {
@@ -73,7 +78,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         visible = false
-        // Lien ouvert, écran éteint ou « Ma position » active : l'utilisateur n'a pas fini, l'application ne doit pas se fermer pour une mise à jour
+        // Lien ouvert, écran éteint ou « Position » active : l'utilisateur n'a pas fini, l'application ne doit pas se fermer pour une mise à jour
         miseAJour.quitter(libre = !isChangingConfigurations && !lienOuvert && !boussole.voulue && getSystemService(PowerManager::class.java).isInteractive)
         super.onStop()
     }
@@ -93,7 +98,8 @@ class MainActivity : Activity() {
         web.webViewClient = Client()
         web.webChromeClient = Position()
         boussole.voulue = false
-        web.addJavascriptInterface(boussole, "Appli")
+        noterFeuille(false)
+        web.addJavascriptInterface(Page(), "Appli")
         cadre.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         carte = web
         web.loadUrl("https://$HOTE/index.html$vue")
@@ -119,6 +125,23 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun fermerFeuille() {
+        carte?.evaluateJavascript("fermerFeuille()", null)
+    }
+
+    private fun noterFeuille(ouverte: Boolean) {
+        if (ouverte == feuilleOuverte) return
+        feuilleOuverte = ouverte
+        if (Build.VERSION.SDK_INT < 33) return
+        if (ouverte) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, retour)
+        else onBackInvokedDispatcher.unregisterOnBackInvokedCallback(retour)
+    }
+
+    /** Android 12 et avant. Ensuite, c'est « retour » qui est prévenu. */
+    @Deprecated("Remplacé par OnBackInvokedCallback depuis Android 13")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() = if (feuilleOuverte) fermerFeuille() else super.onBackPressed()
+
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, resultats: IntArray) {
         super.onRequestPermissionsResult(code, permissions, resultats)
         attentePosition?.invoke(positionAutorisee())
@@ -129,7 +152,7 @@ class MainActivity : Activity() {
     /** Vrai aussi pour une position approximative : la carte affiche alors la précision reçue. */
     private fun positionAutorisee() = checkSelfPermission(ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** La carte demande la position quand on touche « Ma position » : c'est Android qui pose la question. */
+    /** La carte demande la position quand on touche « Position » : c'est Android qui pose la question. */
     private inner class Position : WebChromeClient() {
         override fun onGeolocationPermissionsShowPrompt(origine: String, reponse: GeolocationPermissions.Callback) {
             val repondre = { oui: Boolean -> reponse.invoke(origine, oui, false) }
@@ -148,18 +171,25 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Ce que la carte (index.html) peut demander à l'application, sous le nom « Appli ». */
+    private inner class Page {
+        /** Quand « Position » s'allume ou s'éteint. */
+        @JavascriptInterface
+        fun boussole(oui: Boolean) = runOnUiThread {
+            boussole.voulue = oui
+            boussole.regler(visible)
+        }
+
+        /** Quand une feuille s'ouvre ou se ferme. */
+        @JavascriptInterface
+        fun feuille(ouverte: Boolean) = runOnUiThread { noterFeuille(ouverte) }
+    }
+
     /** Le moteur web d'Android ne transmet pas la boussole à la page : on la lit ici, seulement quand la carte la demande et qu'elle est à l'écran. */
     private inner class Boussole : SensorEventListener {
         private val capteurs by lazy { getSystemService(SensorManager::class.java) }
         private val axes = FloatArray(9)
         var voulue = false
-
-        /** Appelée par la carte (index.html) quand « Ma position » s'allume ou s'éteint. */
-        @JavascriptInterface
-        fun boussole(oui: Boolean) = runOnUiThread {
-            voulue = oui
-            regler(visible)
-        }
 
         fun regler(ecran: Boolean) {
             capteurs.unregisterListener(this)
@@ -228,6 +258,6 @@ class MainActivity : Activity() {
         /** Première version qui signale à la page la barre d'état et la barre de navigation. */
         const val MOTEUR_MINIMUM = 136
         const val DELAI_ARRETS = 60_000L
-        val TYPES = mapOf("html" to "text/html", "js" to "text/javascript", "mjs" to "text/javascript", "css" to "text/css", "woff2" to "font/woff2", "txt" to "text/plain")
+        val TYPES = mapOf("html" to "text/html", "js" to "text/javascript", "mjs" to "text/javascript", "css" to "text/css", "woff2" to "font/woff2", "webp" to "image/webp", "txt" to "text/plain")
     }
 }

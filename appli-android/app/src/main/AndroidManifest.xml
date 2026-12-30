@@ -13,6 +13,7 @@
 
     <application
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/icone"
         android:label="@string/nom"
         android:theme="@style/Carte"

@@ -33,6 +33,7 @@ Téléchargez le dépôt et ouvrez `index.html`.
 | `index.html` | toute la carte, pour le navigateur et l'application |
 | `pistes.js`, `maj-pistes.py` | pistes et remontées, et le script qui les met à jour |
 | `rando.js`, `maj-rando.py` | itinéraires de ski de randonnée, et le script qui les met à jour |
+| `vignettes.webp` | petites images du menu « Fond », tirées des quatre fonds de la carte |
 | `appli-android/` | l'application Android, en Kotlin |
 | `.github/workflows/publier.yml` | publie une nouvelle version quand une étiquette est poussée |
 

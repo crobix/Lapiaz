@@ -37,7 +37,7 @@ android {
     buildFeatures { buildConfig = true }
 }
 
-/** Reprend la carte (index.html, pistes.js et rando.js, à la racine du projet) et remplace les adresses internet de MapLibre et de la police par des fichiers de l'application. */
+/** Reprend la carte (index.html, pistes.js, rando.js et vignettes.webp, à la racine du projet) et remplace les adresses internet de MapLibre et de la police par des fichiers de l'application. */
 abstract class PreparerCarte : DefaultTask() {
     @get:InputFile abstract val page: RegularFileProperty
     @get:InputFiles abstract val donnees: ConfigurableFileCollection
@@ -67,7 +67,7 @@ abstract class PreparerCarte : DefaultTask() {
 
 val preparerCarte = tasks.register<PreparerCarte>("preparerCarte") {
     page.set(rootProject.layout.projectDirectory.file("../index.html"))
-    donnees.from(rootProject.layout.projectDirectory.files("../pistes.js", "../rando.js"))
+    donnees.from(rootProject.layout.projectDirectory.files("../pistes.js", "../rando.js", "../vignettes.webp"))
     fichiers.set(rootProject.layout.projectDirectory.dir("carte"))
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(preparerCarte, PreparerCarte::sortie) }

@@ -9,190 +9,293 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.css">
 <style>
-:root{color-scheme:light;--encre:#14242f;--doux:#4d6170;--trait:#d5dfe6;--fond:#fff;--creux:#eef3f6;--vif:#d8400a}
+:root{color-scheme:light;--encre:#14242f;--doux:#4d6170;--trait:#d5dfe6;--bord:#8fa1ad;--fond:#fff;--creux:#eef3f6;--actif:#e6edf1;--vif:#c23600;--bleu:#0b62d6;
+  --haut:env(safe-area-inset-top,0px);--bas:env(safe-area-inset-bottom,0px);--gauche:env(safe-area-inset-left,0px);--droite:env(safe-area-inset-right,0px);
+  --bandeau:112px;--barre:80px;--place:calc(100dvh - var(--bandeau) - var(--barre))}   /* bandeau et barre : hauteurs mesurées par le script ; place : ce qui reste entre les deux */
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden}
-body,button,select{font:500 16px/1.4 Barlow,"Segoe UI",system-ui,sans-serif;color:var(--encre)}
-#map{position:absolute;inset:0;background:#c3ced6}
-#panneau{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));width:336px;max-height:calc(100% - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;background:var(--fond);border-radius:10px;box-shadow:0 2px 14px #14242f40;padding:14px 16px 12px}
-h1{margin:0 0 10px;font-size:20px;line-height:1.15;font-weight:700}
-fieldset{border:0;margin:0;padding:0}
-legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-input[type=radio],input[type=checkbox]{accent-color:var(--vif);width:18px;height:18px;margin:0;flex:none}
-:focus-visible{outline:3px solid var(--vif);outline-offset:2px}
-
-.vue{display:grid;grid-template-columns:1fr 1fr;background:var(--creux);border-radius:8px;padding:3px;margin-bottom:10px}
-.vue button{min-height:42px;border:0;border-radius:6px;background:none;font-weight:600;cursor:pointer}
-.vue button[aria-pressed=true]{background:var(--vif);color:#fff}
-
-.couche{display:grid;grid-template-columns:18px 1fr auto;gap:0 10px;align-items:center;min-height:48px;padding:4px 0;border-top:1px solid var(--trait);cursor:pointer}
-.couche b{font-weight:600}
-.couche i{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
-.couche small{grid-column:2/4;font-size:14px;color:var(--doux);line-height:1.25}
-.couche:has(:checked) b{color:var(--vif)}
-
-#detail{border-top:1px solid var(--trait);padding:10px 0;font-size:15px;line-height:1.4}
-#detail p{margin:0}
-#detail p+p,#detail label{margin-top:8px}
-#etat{font-weight:600}
-#etat:empty{display:none}
-#etat button{display:block;margin-top:8px;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--encre);color:#fff;font-weight:600;cursor:pointer}
-label.champ{display:grid;grid-template-columns:88px 1fr;align-items:center;gap:8px;font-size:15px}
-#choixDate{grid-template-columns:auto 1fr}
-input[type=range]{width:100%;min-height:44px;margin:0;accent-color:var(--vif);cursor:pointer}
-select{width:100%;min-height:44px;padding:0 8px;border:1px solid #8fa1ad;border-radius:6px;background:var(--fond);text-overflow:ellipsis}
+body,button,input{font:500 16px/1.35 Barlow,"Segoe UI",system-ui,sans-serif;color:var(--encre)}
+button{margin:0;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.45}
+h1,.cache{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+h2,h3,p,fieldset{margin:0;padding:0;border:0}
+h2{font-size:19px;line-height:1.3;font-weight:700}
+h3{margin-top:16px;font-size:17px;line-height:1.25;font-weight:700}
+small{font-size:14px;color:var(--doux)}
+a{color:#0a4fb0}
+svg{flex:none}
+.trait{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 [hidden]{display:none!important}
-
-.plus{border-top:1px solid var(--trait);padding-top:4px}
-.plus .coche{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
-.legende{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 6px;font-size:14px;font-weight:600;text-align:center}
-.legende span{padding:3px 0}
-#cles{display:flex;gap:8px;margin:0 0 6px;font-size:14px;font-weight:600;text-align:center;line-height:1.3}
-#cles span{flex:1 1 auto}
-#notePistes,.note{margin:0 0 8px;font-size:14px;color:var(--doux);line-height:1.3}
-#stock button{min-height:44px;padding:0 8px;margin:-10px 0;border:0;background:none;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
-.duo{display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 22px}
-.maplibregl-popup-content{padding:10px 32px 10px 12px;border-radius:8px;font:500 15px/1.35 Barlow,"Segoe UI",system-ui,sans-serif;color:var(--encre)}
-.maplibregl-popup-content p{margin:0}
-.maplibregl-popup-content p+p{margin-top:8px;padding-top:8px;border-top:1px solid var(--trait)}
-.maplibregl-popup-content b{display:block;font-weight:700}
-.maplibregl-popup{z-index:2}   /* devant les boutons de zoom, sinon ils cachent la croix */
-.maplibregl-popup-close-button{width:32px;height:32px;font-size:20px}
-.prudence{margin:10px 0 0;font-size:14px;line-height:1.3;color:var(--doux)}
-#trous{margin:0 0 8px;font-size:14px;line-height:1.3;font-weight:600;color:var(--vif)}
-#replier,#resume{display:none}
-#charge{position:absolute;z-index:1;top:12px;left:50%;transform:translateX(-50%);padding:5px 12px;border-radius:6px;background:#14242fd9;color:#fff;font-size:14px;opacity:0;visibility:hidden;transition:opacity .2s;pointer-events:none}
-#charge.on{opacity:1;visibility:visible;transition-delay:.4s}
-.maplibregl-ctrl-group button{width:40px;height:40px}
-.maplibregl-ctrl-attrib,.maplibregl-ctrl-scale{font-family:inherit}
+:focus-visible{outline:3px solid var(--bleu);outline-offset:-3px}
+input[type=checkbox]{width:26px;height:26px;margin:0;flex:none;accent-color:var(--encre)}
+input[type=range]{flex:1 1 auto;height:48px;margin:0;accent-color:var(--encre);cursor:pointer}
+#map{position:absolute;inset:0;background:#c3ced6}
 .maplibregl-canvas:focus-visible{outline-offset:-4px}
-/* Bulletin d'avalanche */
-#avalanche{border-top:1px solid var(--trait);border-bottom:1px solid var(--trait);margin-bottom:-1px}
-#avalanche summary{display:grid;grid-template-columns:36px 1fr 14px;gap:0 10px;align-items:center;min-height:52px;padding:6px 0;cursor:pointer;list-style:none}
-#avalanche summary::-webkit-details-marker{display:none}
-#avalanche summary::after{content:'';width:9px;height:9px;border:solid var(--doux);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}
-#avalanche[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
-#avalanche summary>span:first-child{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;font-size:22px;font-weight:700;line-height:1;background:var(--creux);color:var(--doux)}
-#avalanche summary b,#avalanche summary small{display:block;line-height:1.25}
-#avalanche summary small{font-size:14px;color:var(--doux)}
-#avalanche.perime summary>span:first-child{background:var(--creux)!important;color:var(--doux)!important;text-decoration:line-through}
-#avalanche.perime summary small{color:var(--vif);font-weight:600}
-#bulletin{padding:2px 0 12px;font-size:15px;line-height:1.4}
-#bulletin h2{margin:14px 0 2px;font-size:15px;font-weight:700}
-#bulletin p,#bulletin ol{margin:0 0 6px;white-space:pre-line;overflow-wrap:break-word}
-#bulletin ol{padding-left:20px;white-space:normal}
-#bulletin a{color:#0a4fb0}
-#bulletin .rose{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center}
-#bulletin input{width:100%;min-height:44px;padding:0 10px;border:1px solid #8fa1ad;border-radius:6px;font:inherit}
-#bulletin button{min-height:44px;margin-top:8px;padding:0 14px;border:0;border-radius:6px;background:var(--encre);color:#fff;font-weight:600;cursor:pointer}
-#bulletin button.lien{padding:0;background:none;color:var(--doux);font-weight:500;text-decoration:underline}
-.ferme #avalanche.vide{display:none}
-/* Itinéraires dans la bulle */
-.itineraires+p{margin-top:8px!important;padding-top:8px;border-top:1px solid var(--trait)}
-.itineraires button{display:block;width:100%;min-height:40px;padding:4px 8px;border:0;border-left:4px solid transparent;background:none;text-align:left;font:inherit;line-height:1.25;cursor:pointer}
-.itineraires button[aria-pressed=true]{border-color:#c4006e;background:#fbe6f1}
-.itineraires small{display:block;color:var(--doux);font-size:14px}
-/* Ma position */
-.position{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;pointer-events:none!important}
-.position>*{pointer-events:auto}
-.position>div{display:grid;gap:6px;justify-items:end;pointer-events:none}
-.position p{margin:0;max-width:230px;padding:6px 10px;border-radius:6px;background:var(--fond);box-shadow:0 0 0 2px #0000001a;font:500 14px/1.3 Barlow,"Segoe UI",system-ui,sans-serif;color:var(--encre);pointer-events:none}
-.position p:empty{display:none}
-.position .ici b{display:block;font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums}
-.position button{display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:8px;background:var(--fond);box-shadow:0 0 0 2px #0000001a;color:var(--encre);cursor:pointer}
-.position button[data-etat=vue]{color:#0b62d6}
-.position button[data-etat=suivie]{background:#0b62d6;color:#fff}
-.position button[data-etat=cherche] svg{animation:battre 1s ease-in-out infinite alternate}
+
+/* En haut, ce qu'on lit : risque, légende des couleurs, position */
+#haut{position:absolute;z-index:2;inset:0 0 var(--barre);display:flex;flex-direction:column;overflow:clip;pointer-events:none}
+#haut>*{flex:none;pointer-events:auto}
+#bandeau{position:relative;z-index:5;display:flex;align-items:center;gap:10px;width:100%;min-height:calc(65px + var(--haut));padding:calc(7px + var(--haut)) calc(10px + var(--droite)) 9px calc(12px + var(--gauche));background:var(--fond);text-align:left;touch-action:none}
+#bandeau::before{content:'';position:absolute;inset:0 0 auto;height:var(--haut);background:var(--actif)}
+#risque{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:8px;background:var(--actif);font-size:29px;font-weight:700;line-height:1}
+#bandeau>span:nth-child(2){flex:1 1 auto}
+#titreRisque{display:block;font-size:17px;line-height:1.2;font-weight:700}
+#noteRisque{display:block;margin-top:2px;line-height:1.25}
+#noteRisque:empty{display:none}
+#bandeau svg{transition:transform .2s}
+#bandeau[aria-expanded=true] svg{transform:rotate(180deg)}
+#volet{position:relative;z-index:3;height:var(--place);overflow:hidden;border-radius:0 0 14px 14px;background:var(--fond);box-shadow:0 3px 12px #14242f55;transition:height .2s ease-out}
+#volet.entre{animation:descendre .2s ease-out}
+#volet.part{height:0}
+#volet .corps{position:absolute;inset:0 0 auto;height:calc(var(--place) - 48px);padding-top:10px;border-top:1px solid var(--trait)}
+#volet .poignee{position:absolute;inset:auto 0 0;height:48px;align-content:center;border-top:1px solid var(--trait);background:var(--creux)}
+@keyframes descendre{from{height:0}}
+#legendeCarte{position:relative;z-index:2;display:flex;flex-direction:column;gap:5px;width:100%;padding:7px calc(12px + var(--droite)) 8px calc(12px + var(--gauche));border-top:1px solid var(--trait);background:var(--fond);box-shadow:0 1px 6px #14242f30;text-align:left;font-size:14px;line-height:1.25}
+#legendeCarte .fort,#trous{font-size:15px;font-weight:700}
+#trous{padding:7px calc(12px + var(--droite)) 8px calc(12px + var(--gauche));border-top:1px solid var(--trait);background:var(--fond);font-size:14px;line-height:1.25}
+.bande{display:flex;flex-wrap:wrap}
+.bande>span{flex:1 1 0;min-width:max-content;display:grid;place-items:center;min-height:26px;font-size:15px;line-height:1.2;font-weight:700}
+#haut>#sous{position:relative;pointer-events:none}
+#ici{width:fit-content;max-width:min(260px,calc(100% - 24px));margin:8px 12px 8px calc(12px + var(--gauche));padding:6px 12px 8px;border-radius:8px;background:var(--fond);box-shadow:0 1px 6px #14242f40;font-size:14px;line-height:1.3}
+#ici:not(:has(p:not(:empty))){display:none}
+#lieuIci b{display:block;font-size:23px;line-height:1.15;font-variant-numeric:tabular-nums}
+#charge{position:absolute;top:8px;right:calc(12px + var(--droite));padding:5px 12px;border-radius:6px;background:#14242fd9;color:#fff;font-size:14px;opacity:0;visibility:hidden;transition:opacity .2s}
+#charge.on{opacity:1;visibility:visible;transition-delay:.4s}
+#charge.panne{left:calc(12px + var(--gauche));padding:12px;font-size:16px;font-weight:600}
+
+/* Sur la carte */
+#boutons,#reperes{position:absolute;z-index:1;bottom:calc(var(--barre) + 12px);display:flex}
+#boutons{right:calc(12px + var(--droite));flex-direction:column;gap:8px}
+#reperes{left:calc(12px + var(--gauche));align-items:flex-end;gap:8px}
+.ouverte #boutons,.ouverte #reperes{visibility:hidden}
+.touche{display:grid;justify-items:center;align-content:center;gap:1px;min-width:62px;min-height:54px;padding:4px;border-radius:10px;background:var(--fond);box-shadow:0 1px 6px #14242f50;font-size:14px;font-weight:600;line-height:1.1}
+.vue{display:grid;border-radius:10px;overflow:hidden;box-shadow:0 1px 6px #14242f50}
+.vue button{min-width:62px;min-height:50px;background:var(--fond);font-size:17px;font-weight:700}
+.vue button[aria-pressed=true]{background:var(--encre);color:#fff}
+#position{min-height:58px}
+#position[data-etat=vue]{color:var(--bleu)}
+#position[data-etat=suivie]{background:var(--bleu);color:#fff}
+#position[data-etat=cherche] svg{animation:battre 1s ease-in-out infinite alternate}
 @keyframes battre{to{opacity:.25}}
-.moi{width:20px;height:20px;border:3px solid #fff;border-radius:50%;background:#0b62d6;box-shadow:0 1px 5px #14242f99;pointer-events:none}
+.maplibregl-ctrl-scale{margin:0 0 1px;border-color:var(--encre);background:#ffffffd9;font:500 14px/1.1 Barlow,"Segoe UI",system-ui,sans-serif;color:var(--encre)}
+.moi{width:20px;height:20px;border:3px solid #fff;border-radius:50%;background:var(--bleu);box-shadow:0 1px 5px #14242f99;pointer-events:none}
 .moi.vieille{background:#7b8a95}
 .fleche{width:76px;height:76px;pointer-events:none}
 .fleche svg{display:block;width:100%;height:100%}
 .fleche.floue svg path{fill:#7b8a95}
-/* Téléphone debout : altitude et direction en haut à gauche, sinon elles cachent le point au centre */
-@media(max-width:500px){.position{transform:none!important}.position>div{position:fixed;top:calc(52px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));justify-items:start}}
-/* Téléphone plein écran : rien sous la barre d'état, l'encoche ou la barre de gestes */
-.maplibregl-ctrl-top-right{top:env(safe-area-inset-top,0);right:env(safe-area-inset-right,0)}
-#charge{top:calc(12px + env(safe-area-inset-top,0px))}
-body::before{content:'';position:absolute;z-index:1;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#ffffffb8;pointer-events:none}
-@media(min-width:701px) and (min-height:501px){.maplibregl-ctrl-bottom-right{max-width:calc(100% - 360px)}}
 
-@media(min-width:701px) and (min-height:501px) and (max-height:940px){#panneau{padding-top:10px;padding-bottom:10px}h1{margin-bottom:8px}.vue button{min-height:38px}.couche{min-height:44px;padding:2px 0}#detail{padding:8px 0;font-size:14px;line-height:1.3}.plus{padding-top:0}.plus .coche{min-height:36px}.prudence{margin-top:6px}}
-@media(max-width:700px),(max-height:500px){
-  #panneau{top:auto;bottom:0;left:0;right:0;width:auto;max-height:min(62%,calc(100% - 310px - env(safe-area-inset-top,0px)));border-radius:12px 12px 0 0;padding:10px calc(14px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px))}
-  h1{font-size:17px;margin:0;align-self:center}
-  .tete{display:grid;grid-template-columns:1fr auto;gap:10px;margin-bottom:8px}
-  #replier{display:block;min-height:44px;padding:0 14px;border:1px solid #8fa1ad;border-radius:6px;background:var(--fond);font-weight:600}
-  .vue{margin-bottom:8px}
-  .ferme .repli,.ferme h1{display:none}
-  .ferme #resume{display:block;margin:0;align-self:center;font-size:15px;line-height:1.25}
-  .maplibregl-ctrl-bottom-right,.maplibregl-ctrl-bottom-left{bottom:var(--bas,0)}
+/* En bas, ce qu'on touche : la barre, et les feuilles qui montent au-dessus */
+#barre{position:absolute;z-index:4;inset:auto 0 0;display:grid;grid-template-columns:1fr 1fr;padding:0 var(--droite) var(--bas) var(--gauche);background:var(--fond);box-shadow:0 -1px 6px #14242f30}
+#barre button{display:flex;align-items:center;gap:9px;min-height:64px;padding:0 6px 3px 8px;border-top:3px solid transparent;text-align:left;line-height:1.2}
+#barre button+button{gap:11px;padding-left:14px;border-left:1px solid var(--trait)}
+#barre button[aria-expanded=true]{border-top-color:var(--encre);background:var(--actif)}
+#barre b{display:block;font-size:15px;font-weight:700}
+#barre .image{width:46px;height:46px;flex:none;border-radius:6px}
+.image{display:block;background:var(--actif) url(vignettes.webp) 0 50%/400% auto}
+[data-image=rochers] .image{background-position-x:33.333%}
+[data-image=photo] .image{background-position-x:66.667%}
+[data-image=plan] .image{background-position-x:100%}
+.feuille{position:absolute;z-index:3;inset:auto 0 var(--barre);display:flex;flex-direction:column;max-height:var(--place);border-radius:14px 14px 0 0;background:var(--fond);box-shadow:0 -2px 14px #14242f55;overflow:hidden;transition:transform .2s ease-out}
+.feuille.entre{animation:monter .2s ease-out}
+.feuille.part{transform:translateY(110%)}
+@keyframes monter{from{transform:translateY(60%)}}
+.tete{position:relative;flex:none;padding:22px 12px 10px calc(12px + var(--gauche));touch-action:none}
+.poignee{display:grid;justify-items:center;width:100%;touch-action:none}
+.tete .poignee{position:absolute;inset:0;align-content:start;padding-top:8px}
+.poignee::before{content:'';width:48px;height:6px;border-radius:3px;background:#6d818e}
+.tete h2{position:relative;pointer-events:none}
+.corps{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 calc(12px + var(--droite)) calc(12px + var(--clavier,0px)) calc(12px + var(--gauche))}
+
+/* Contenu des feuilles */
+#couches{display:flex;flex-wrap:wrap;gap:7px}
+#couches label{position:relative;flex:1 1 68px;min-width:min-content;display:flex;flex-direction:column;min-height:106px;overflow:hidden;border:3px solid #c3ced6;border-radius:10px;cursor:pointer}
+#couches label:has(:checked){border-color:var(--encre)}
+#couches label:has(:focus-visible){outline:3px solid var(--bleu);outline-offset:1px}
+#couches input{position:absolute;inset:0;opacity:0}
+#couches .image{height:58px;flex:none}
+#couches b{flex:1 1 auto;display:grid;place-items:center;padding:2px 0;font-size:14px;line-height:1.1;font-weight:700;text-align:center}
+.lire{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin-top:12px;font-size:14px;line-height:1.25}
+.lire span{display:flex;align-items:flex-start;gap:7px}
+.lire i{width:16px;height:16px;margin-top:1px;flex:none;border:1px solid #7b8a95;border-radius:4px}
+[data-fond]>p{margin-top:12px;font-size:15px}
+.dates{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;margin-top:6px;overflow:hidden;border:1px solid var(--bord);border-radius:10px}
+.dates button{display:grid;justify-items:center;align-content:center;min-height:64px;background:var(--creux);font-size:14px;font-weight:600;line-height:1.1}
+.dates p{align-self:center;padding:4px;text-align:center;line-height:1.25}
+.dates b,.dates small{display:block}
+.lien{min-height:48px;color:#0a4fb0;font-weight:600;text-decoration:underline;text-align:left}
+#etat:empty,#texte:empty{display:none}
+#etat{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}
+.reglage{display:flex;align-items:center;gap:14px;margin:8px 20px 0 0;font-weight:600}
+.coche{display:flex;align-items:center;gap:12px;min-height:58px;padding:4px 0;border-top:1px solid var(--trait);line-height:1.2;font-weight:600;cursor:pointer}
+.coche>span{flex:1 1 auto}
+.coche small{display:block;margin-top:1px;font-weight:500}
+.duo{display:grid;grid-template-columns:1.35fr 1fr;gap:12px}
+.avert{padding:8px 10px;border-radius:8px;background:#fff1c9;font-size:14px;line-height:1.3;font-weight:600}
+.coche+.avert{margin-bottom:8px}
+.note{margin-top:5px;font-size:14px;color:var(--doux)}
+#fLegende .corps>h3:first-child,#bulletin>h3:first-child{margin-top:0}
+#fLegende .bande{margin-top:6px}
+.signe{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:15px}
+#cles{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:14px;font-weight:600;text-align:center}
+#cles>*{flex:1 1 0;min-width:max-content}
+#stock{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.bouton{display:flex;flex:none;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border:1px solid var(--bord);border-radius:10px;background:var(--fond);color:var(--encre);font-weight:600;text-align:center;text-decoration:none}
+.bouton.gros{width:100%;min-height:54px;border-color:var(--encre);background:var(--encre);color:#fff;font-size:17px;font-weight:700}
+#sources .maplibregl-ctrl-attrib{padding:0;background:none;font:500 14px/1.6 Barlow,"Segoe UI",system-ui,sans-serif;color:var(--doux)}
+#sources summary{display:none}
+#sources a{color:#0a4fb0;text-decoration:underline}
+
+/* Bulletin d'avalanche */
+#bulletin{line-height:1.42;overflow-wrap:break-word}
+#bulletin h3{margin-bottom:3px}
+#bulletin>small{display:block;line-height:1.3}
+#bulletin p{white-space:pre-line}
+#bulletin .rose{display:flex;align-items:center;gap:12px;margin-top:8px;line-height:1.3}
+#bulletin .voir{min-height:52px;margin-top:10px;padding:4px 12px;border:0;border-radius:10px;background:var(--creux)}
+#bulletin table{width:100%;border-collapse:collapse;line-height:1.25;text-align:left}
+#bulletin th,#bulletin td{padding:8px 0;border-top:1px solid var(--trait);font-weight:700}
+#bulletin tbody th{font-weight:500}
+#bulletin thead th{padding:6px 0;border:0;font-size:14px;font-weight:600;color:var(--doux)}
+#bulletin .avert{margin-top:16px}
+#bulletin .lien{display:flex;align-items:center;width:100%}
+#bulletin ol{display:grid;gap:14px;margin:14px 0 0;padding:0;list-style:none;counter-reset:etape}
+#bulletin li{position:relative;min-height:30px;padding:3px 0 0 42px;line-height:1.35;counter-increment:etape}
+#bulletin li::before{content:counter(etape);position:absolute;left:0;top:0;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--encre);color:#fff;font-weight:700}
+#bulletin li .bouton{margin-top:8px}
+#bulletin input[type=text]{display:block;width:100%;height:52px;margin-top:8px;padding:0 12px;border:2px solid var(--doux);border-radius:10px}
+#bulletin [role=alert]:not(:empty){margin-top:8px;font-weight:600;color:var(--vif)}
+
+/* Itinéraire touché : la feuille laisse toujours voir la carte */
+@media(max-width:599px){#fTrace{max-height:calc(var(--place)*.6)}}
+.itineraires button{display:block;width:100%;min-height:54px;padding:6px 10px;border-left:4px solid transparent;text-align:left;font-size:17px;line-height:1.25;font-weight:700}
+.itineraires button+button{border-top:1px solid var(--trait)}
+.itineraires button[aria-pressed=true]{border-left-color:#c4006e;background:#fbe6f1}
+.itineraires small{display:block;margin-top:2px;font-weight:500}
+#trace>p:not(.avert){padding:8px 0;border-top:1px solid var(--trait)}
+#trace>p:first-child{border:0}
+#trace p b{display:block;font-size:17px}
+#trace .avert{margin-top:8px}
+
+/* Téléphone couché ou grand écran : tout tient dans une colonne à gauche, la carte reste libre à droite */
+@media(min-width:600px){
+  #haut,.feuille,#barre{right:auto;width:calc(360px + var(--gauche))}
+  #boutons{bottom:calc(var(--bas) + 12px)}
+  #reperes{left:calc(372px + var(--gauche));bottom:calc(var(--bas) + 12px)}
 }
-/* Téléphone couché : le panneau reste à gauche, replié, et laisse la carte à droite */
-@media(min-width:501px) and (max-height:500px){
-  #charge{left:calc(50% + 143px + env(safe-area-inset-left,0px)/2 - env(safe-area-inset-right,0px)/2)}
-  #panneau{right:auto;width:calc(336px + env(safe-area-inset-left,0px));max-height:calc(100% - env(safe-area-inset-top,0px));border-radius:0 12px 0 0;padding-right:14px}
-  .maplibregl-ctrl-bottom-right{bottom:env(safe-area-inset-bottom,0);right:env(safe-area-inset-right,0);max-width:calc(100% - 360px - env(safe-area-inset-left,0px))}
-}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div id="charge" role="status">Chargement de la carte…</div>
+<h1>Lapiaz</h1>
 
-<section id="panneau" aria-label="Réglages de la carte">
-  <div class="tete">
-    <h1>Lapiaz</h1>
-    <p id="resume"></p>
-    <button id="replier" type="button" aria-expanded="true" aria-controls="repli">Réduire</button>
+<div id="haut">
+  <button type="button" id="bandeau" aria-expanded="false" aria-controls="volet">
+    <span id="risque" aria-hidden="true">–</span><span><b id="titreRisque">Bulletin d'avalanche</b><small id="noteRisque">Chargement…</small></span>
+    <svg class="trait" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+  <section id="volet" aria-label="Bulletin d'avalanche" hidden><div class="corps" id="bulletin"></div><button type="button" class="poignee" aria-label="Refermer le bulletin"></button></section>
+  <button type="button" id="legendeCarte" hidden>
+    <span class="bande" id="legende"></span><span id="notePente"></span>
+    <span class="bande" id="legendeArbres"></span><span id="noteArbres"></span>
+  </button>
+  <p id="trous" role="status" hidden></p>
+  <div id="sous">
+    <div id="ici"><p id="lieuIci"></p><p id="notePosition" role="status"></p></div>
+    <p id="charge" role="status">Chargement de la carte…</p>
   </div>
-  <div class="vue" role="group" aria-label="Type de vue">
-    <button type="button" id="v2" aria-pressed="false">2D</button>
+</div>
+
+<div id="reperes">
+  <button type="button" class="touche" id="bLegende" aria-expanded="false" aria-controls="fLegende"><svg class="trait" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg>Légende</button>
+</div>
+<div id="boutons">
+  <div class="vue" role="group" aria-label="Vue de la carte">
     <button type="button" id="v3" aria-pressed="true">3D</button>
+    <button type="button" id="v2" aria-pressed="false">2D</button>
   </div>
-  <p id="trous" role="status" hidden>Données manquantes : relief, rochers, pentes ou arbres incomplets à l'écran. Nouvel essai en cours.</p>
-  <details id="avalanche" class="vide">
-    <summary><span id="risque" aria-hidden="true">–</span><span><b id="titreRisque">Bulletin d'avalanche</b><small id="noteRisque">Chargement…</small></span></summary>
-    <div id="bulletin"></div>
-  </details>
-  <div id="repli" class="repli">
-    <fieldset id="couches"><legend>Fond de carte</legend>
-      <label class="couche"><input type="radio" name="fond" value="neige" checked><b>Neige actuelle</b><i>10 m</i><small id="dNeige">Satellite, recherche de la date…</small></label>
-      <label class="couche"><input type="radio" name="fond" value="rochers"><b>Relief et rochers</b><i>50 cm</i><small id="dRochers">LiDAR IGN, relevé en 2021-2022</small></label>
-      <label class="couche"><input type="radio" name="fond" value="photo"><b>Photo d'été</b><i>20 cm</i><small id="dPhoto">Avion IGN, 2023 à 2026 selon le massif</small></label>
-      <label class="couche"><input type="radio" name="fond" value="plan"><b>Carte IGN</b><i></i><small>Plan IGN : noms, altitudes, chemins</small></label>
+  <button type="button" class="touche" id="nord" aria-label="Remettre le nord en haut"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2l4 10H8z" fill="#d8400a"/><path d="M12 22l4-10H8z" fill="#7b8a95"/></svg>Nord</button>
+  <button type="button" class="touche" id="position"><svg class="trait" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg><span>Position</span></button>
+</div>
+
+<section class="feuille" id="fFond" aria-label="Fond de carte" hidden>
+  <div class="tete"><button type="button" class="poignee" aria-label="Fermer : faites glisser vers le bas, ou touchez"></button><h2>Fond de carte</h2></div>
+  <div class="corps">
+    <fieldset id="couches"><legend class="cache">Fond de carte</legend>
+      <label data-image="neige"><input type="radio" name="fond" value="neige" checked><span class="image"></span><b>Neige actuelle</b></label>
+      <label data-image="rochers"><input type="radio" name="fond" value="rochers"><span class="image"></span><b>Relief et rochers</b></label>
+      <label data-image="photo"><input type="radio" name="fond" value="photo"><span class="image"></span><b>Photo d'été</b></label>
+      <label data-image="plan"><input type="radio" name="fond" value="plan"><span class="image"></span><b>Carte IGN</b></label>
     </fieldset>
-    <div id="detail">
+    <div data-fond="neige">
+      <div class="lire"><span><i style="background:#fff"></i>Neige au soleil, ou nuage</span><span><i style="background:#3f5f86"></i>Neige à l'ombre</span><span><i style="background:#5a3c26"></i>Rocher ou sol nu</span><span><i style="background:#b4bcc2"></i>Pas d'image ici</span></div>
+      <h3>Image satellite, précision 10 m</h3>
+      <!-- au-dessus des dates : la feuille est calée en bas, « Avant » ne bouge donc pas sous le doigt -->
+      <button type="button" class="lien" id="auto" hidden>Revenir à la plus récente dégagée</button>
       <p id="etat" role="status"></p>
+      <div class="dates">
+        <button type="button" id="avant" disabled><svg class="trait" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Avant</button>
+        <p role="status"><b id="imageNom">Recherche…</b><small id="imageNote">la dernière image dégagée</small></p>
+        <button type="button" id="apres" disabled><svg class="trait" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>Après</button>
+      </div>
       <p id="texte"></p>
-      <label class="champ" id="reglage">Contraste <input type="range" id="contraste" min="0" max="100" step="5" value="50"></label>
-      <label class="champ" id="choixDate" hidden>Image <select id="date"></select></label>
     </div>
-    <div class="plus">
-      <label class="coche"><input type="checkbox" id="rando" checked>Itinéraires de ski de rando <svg viewBox="0 0 26 8" width="26" height="8" aria-hidden="true"><path d="M0 4H26" stroke="#c4006e" stroke-width="3"/></svg></label>
-      <p class="note" id="noteRando" role="status">Chargement des itinéraires…</p>
-      <div class="duo">
-        <label class="coche"><input type="checkbox" id="pistes" checked>Pistes de ski</label>
-        <label class="coche"><input type="checkbox" id="remontees" checked>Remontées <svg viewBox="0 0 22 10" width="22" height="10" aria-hidden="true"><path d="M0 5H22" stroke="#6d1fa8" stroke-width="2"/><path d="M4 0V10M11 0V10M18 0V10" stroke="#6d1fa8" stroke-width="1.6"/></svg></label>
-      </div>
-      <div id="cles"></div>
-      <p id="notePistes" role="status">Chargement des pistes…</p>
-      <div class="duo">
-        <label class="coche"><input type="checkbox" id="pentes">Pentes à partir de 30°</label>
-        <label class="coche"><input type="checkbox" id="noms" checked>Noms</label>
-        <label class="coche"><input type="checkbox" id="arbres">Arbres</label>
-      </div>
-      <div id="legende" class="legende" hidden></div>
-      <p id="notePente" class="note" hidden></p>
-      <div id="legendeArbres" class="legende" hidden></div>
-      <p id="noteArbres" class="note" hidden></p>
-      <p id="stock" class="note" hidden>Arbres gardés sur cet appareil : <span></span>. <button type="button">Effacer</button></p>
-      <label class="champ">Aller à <select id="lieu"></select></label>
+    <div data-fond="rochers" hidden>
+      <div class="lire"><span><i style="background:#5a3c26"></i>Rocher probable : pente de plus de 50°, ou bloc qui dépasse</span><span><i style="background:#8fa9cc"></i>Ombre du relief, pas la neige réelle</span></div>
+      <p>Calculé, pas observé. Un couloir raide peut être enneigé. <span id="dRochers"></span></p>
     </div>
-    <p class="prudence">Un itinéraire tracé n'est pas un itinéraire sûr : lisez le bulletin d'avalanche en entier et observez sur place.</p>
+    <div data-fond="photo" hidden><p>Photo réelle, sans la neige d'hiver : barres, blocs et dalles se voient directement. <span id="dPhoto"></span></p></div>
+    <div data-fond="plan" hidden><p>Pour se repérer et recouper les noms, les altitudes et les chemins.</p></div>
+    <label class="reglage" id="reglage">Contraste<input type="range" id="contraste" min="0" max="100" step="5" value="50"></label>
   </div>
 </section>
+
+<section class="feuille" id="fAfficher" aria-label="Afficher sur la carte" hidden>
+  <div class="tete"><button type="button" class="poignee" aria-label="Fermer : faites glisser vers le bas, ou touchez"></button><h2>Afficher sur la carte</h2></div>
+  <div class="corps">
+    <label class="coche"><input type="checkbox" id="pentes"><span>Pentes à partir de 30°<small id="dPentes">Sans couleur ne veut pas dire sûr</small></span><svg viewBox="0 0 44 22" width="44" height="22" aria-hidden="true"><path d="M0 0h11v22H0z" fill="#F1E70B"/><path d="M11 0h11v22H11z" fill="#F86F21"/><path d="M22 0h11v22H22z" fill="#F80000"/><path d="M33 0h11v22H33z" fill="#CB87BA"/></svg></label>
+    <label class="coche"><input type="checkbox" id="rando" checked><span>Itinéraires de ski de rando<small id="dRando">Bordure jaune : passage délicat</small></span><svg viewBox="0 0 44 12" width="44" height="12" aria-hidden="true"><path d="M20 6h24" stroke="#ffe100" stroke-width="10"/><path d="M0 6h44" stroke="#c4006e" stroke-width="3.5"/></svg></label>
+    <p class="avert">Un itinéraire tracé n'est pas un itinéraire sûr : lisez le bulletin d'avalanche en entier et observez sur place.</p>
+    <label class="coche"><input type="checkbox" id="pistes" checked><span>Pistes de ski<small id="dPistes">Pointillé : non damée</small></span><svg viewBox="0 0 44 24" width="44" height="24" aria-hidden="true"><path d="M0 3h44" stroke="#078a3a" stroke-width="3.5"/><path d="M0 9h44" stroke="#0a5fd0" stroke-width="3.5"/><path d="M0 15h44" stroke="#d0101c" stroke-width="3.5"/><path d="M0 21h44" stroke="#111" stroke-width="3.5"/></svg></label>
+    <label class="coche"><input type="checkbox" id="arbres"><span>Arbres<small id="dArbres"></small></span><svg viewBox="0 0 44 26" width="44" height="26" aria-hidden="true"><path d="M7 14l5 9H2zM21 8l7 15H14zM36 2l8 21H28z" fill="#1f7a34"/></svg></label>
+    <div class="duo">
+      <label class="coche"><input type="checkbox" id="remontees" checked><span>Remontées</span><svg viewBox="0 0 30 14" width="30" height="14" aria-hidden="true"><path d="M0 7h30M6 1v12M15 1v12M24 1v12" stroke="#6d1fa8" stroke-width="2.4"/></svg></label>
+      <label class="coche"><input type="checkbox" id="noms" checked><span>Noms</span></label>
+    </div>
+  </div>
+</section>
+
+<section class="feuille" id="fLegende" aria-label="Légende et sources" hidden>
+  <div class="tete"><button type="button" class="poignee" aria-label="Fermer : faites glisser vers le bas, ou touchez"></button><h2>Légende et sources</h2></div>
+  <div class="corps">
+    <h3>Pentes à partir de 30°</h3>
+    <div class="bande" id="couleursPentes"></div>
+    <p class="note">Calculées sur le relief sans neige, tous les 5 m environ, moins finement au loin ou en vue large. Une zone sans couleur peut cacher un passage raide, ou se trouver sous une pente dangereuse.</p>
+    <h3>Itinéraires de ski de rando</h3>
+    <p class="signe"><svg viewBox="0 0 44 12" width="44" height="12" aria-hidden="true"><path d="M20 6h24" stroke="#ffe100" stroke-width="10"/><path d="M0 6h44" stroke="#c4006e" stroke-width="3.5"/></svg>Bordure jaune : passage délicat</p>
+    <p class="note" id="noteRando">Chargement des itinéraires…</p>
+    <h3>Pistes et remontées</h3>
+    <div id="cles"></div>
+    <p class="signe"><svg viewBox="0 0 30 14" width="30" height="14" aria-hidden="true"><path d="M0 7h30M6 1v12M15 1v12M24 1v12" stroke="#6d1fa8" stroke-width="2.4"/></svg>Remontée mécanique</p>
+    <p class="note" id="notePistes">Chargement des pistes…</p>
+    <h3>Arbres</h3>
+    <div class="bande" id="couleursArbres"></div>
+    <p class="note">Arbres de 3 m et plus, au moment du relevé LiDAR (2021-2022), en France seulement. En vue large, des arbres isolés manquent et les hauteurs sont réduites. En gris et à plat quand les pentes sont affichées, pour ne pas fausser leurs couleurs. Une forêt ne protège pas toujours des avalanches.</p>
+    <p id="stock" hidden><span></span><button type="button" class="bouton">Effacer</button></p>
+    <h3>Sources de la vue affichée</h3>
+    <div id="sources"></div>
+  </div>
+</section>
+
+<section class="feuille" id="fTrace" aria-labelledby="titreTrace" hidden>
+  <div class="tete"><button type="button" class="poignee" aria-label="Fermer : faites glisser vers le bas, ou touchez"></button><h2 id="titreTrace">Itinéraire</h2></div>
+  <div class="corps" id="trace"></div>
+</section>
+
+<nav id="barre" aria-label="Réglages de la carte">
+  <button type="button" id="bFond" data-image="neige" aria-expanded="false" aria-controls="fFond"><span class="image"></span><span><span class="cache">Fond de carte : </span><b id="fondNom">Neige</b><small id="fondDetail"></small></span></button>
+  <button type="button" id="bAfficher" aria-expanded="false" aria-controls="fAfficher"><svg class="trait" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path d="M12 4l8 4.5-8 4.5-8-4.5z"/><path d="M4 13l8 4.5 8-4.5"/></svg><span><b>Afficher</b><small>pentes, pistes…</small></span></button>
+</nav>
 
 <!-- Calculs lourds (rochers, pentes, arbres) hors du fil principal. Source : tuiles d'altitude LiDAR HD. -->
 <script id="ouvrier" type="text/plain">
@@ -498,14 +601,65 @@ onmessage=async({data:m})=>{
 };
 </script>
 
-<script type="module" onerror="document.getElementById('dNeige').textContent='Indisponible';document.getElementById('etat').textContent='La carte n\'a pas pu se charger. Vérifiez la connexion, puis rechargez la page.'">
+<script type="module" onerror="const c=document.getElementById('charge');c.textContent='La carte n\'a pas pu se charger. Vérifiez la connexion, puis rechargez la page.';c.className='on panne'">
 import * as maplibregl from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
 AbortSignal.any??=l=>{const c=new AbortController();for(const s of l){if(s.aborted){c.abort(s.reason);break}s.addEventListener('abort',()=>c.abort(s.reason),{once:true})}return c.signal};   // navigateurs plus anciens
 const $=id=>document.getElementById(id);
-const fdate=(d,o={day:'numeric',month:'long',year:'numeric'})=>new Intl.DateTimeFormat('fr-FR',o).format(d).replace(/^1 /,'1er ');
+const el=(nom,texte='',o={})=>Object.assign(document.createElement(nom),{textContent:texte},o);
+const fdate=(d,o={day:'numeric',month:'long',year:'numeric'})=>new Intl.DateTimeFormat('fr-FR',o).format(d).replace(/(^| )1 (?=\p{L}{3})/u,'$11er ').replace(/\b0(\d h)/,'$1');
 
-/* ---------- Lieux (sommets IGN, coordonnées et altitudes vérifiées sur le LiDAR HD) ---------- */
-const LIEUX=[['Mont Blanc',6.8649,45.8326],['Pointe Percée (Aravis)',6.5559,45.9558],['Pierra Menta (Beaufortain)',6.6513,45.6379],['Grande Casse (Vanoise)',6.8276,45.4051],['Mont Thabor (Cerces)',6.5646,45.1144],['Grand Pic de Belledonne',5.9914,45.1708],['Dent de Crolles (Chartreuse)',5.8553,45.3082],['Grand Veymont (Vercors)',5.5266,44.8697],['La Meije (Oisans)',6.3084,45.0048],['Barre des Écrins',6.3595,44.9222],["Obiou (Dévoluy)",5.8388,44.7747],['Pic de Rochebrune (Queyras)',6.7875,44.8223],['Mont Pelat (Ubaye)',6.7058,44.2651],['Cime du Gélas (Mercantour)',7.3842,44.1228]];
+/* ---------- Bandeau du haut, barre du bas et feuilles ---------- */
+/* Une seule feuille ouverte à la fois. Le bulletin descend du bandeau, les autres montent de la barre */
+const FEUILLES={bulletin:[$('volet'),$('bandeau')],fond:[$('fFond'),$('bFond')],afficher:[$('fAfficher'),$('bAfficher')],legende:[$('fLegende'),$('bLegende')],trace:[$('fTrace')]};
+let ouverte=null,ouverteA=0;
+function ouvrir(nom){
+  if(ouverte)fermer();
+  ouverte=nom;ouverteA=performance.now();const F=FEUILLES[nom][0];
+  F.style.cssText='';F.classList.remove('part');F.classList.add('entre');F.hidden=false;F.querySelector('.corps').scrollTop=0;noterFeuille()}
+function fermer(){
+  if(!ouverte)return;const nom=ouverte,F=FEUILLES[nom][0];ouverte=null;
+  F.classList.remove('entre');F.style.cssText='';F.classList.add('part');setTimeout(()=>{if(ouverte!==nom)F.hidden=true},220);
+  if(nom==='trace'){choisirItineraire(null);setTimeout(recadrer)}noterFeuille()}
+function noterFeuille(){
+  for(const[nom,[,b]]of Object.entries(FEUILLES))b?.setAttribute('aria-expanded',nom===ouverte);
+  for(const n of['legendeCarte','trous','sous'])$(n).inert=ouverte==='bulletin';   // poussés sous le bulletin
+  document.body.classList.toggle('ouverte',!!ouverte);window.Appli?.feuille?.(!!ouverte)}
+window.fermerFeuille=fermer;   // retour d'Android (MainActivity.kt)
+for(const[nom,[F,b]]of Object.entries(FEUILLES)){b?.addEventListener('click',()=>ouverte===nom?fermer():ouvrir(nom));F.querySelector('.poignee').onclick=fermer}
+$('legendeCarte').onclick=()=>ouvrir('legende');
+addEventListener('keydown',e=>{if(e.key==='Escape')fermer()});
+/* Toucher deux fois de suite un bouton ne doit rien cocher dans la feuille qui vient d'arriver sous le doigt */
+document.addEventListener('click',e=>{if(performance.now()-ouverteA<400&&e.target.closest('.corps')){e.preventDefault();e.stopPropagation()}},true);
+/* Les feuilles suivent le doigt : vers le bas pour fermer. Le bulletin se tire depuis le bandeau et se remonte par la barre grise ou le bandeau ; son texte défile sans jamais le fermer */
+let geste=null;
+function toucher(e){
+  if(geste?.tire&&e.touches.length>1)return;   // paume ou second doigt posé pendant un glissement
+  geste=null;const t=e.touches[0],haut=!!e.target.closest('#haut'),corps=e.target.closest('.corps');
+  if(e.touches.length>1||haut&&corps||e.target.closest('input[type=range]'))return;
+  geste={x:t.clientX,y:t.clientY,haut,corps,F:haut?$('volet'):e.currentTarget,h:haut&&ouverte==='bulletin'?$('volet').offsetHeight:0,d:0,pts:[],tire:false}}
+function tirer(e){
+  if(!geste)return;const g=geste,t=e.touches[0],d=t.clientY-g.y;
+  if(!g.tire){
+    if(Math.hypot(t.clientX-g.x,d)<6)return;
+    if(e.touches.length>1||Math.abs(t.clientX-g.x)>Math.abs(d)||g.corps&&(d<0||g.corps.scrollTop>0)||g.haut&&!g.h&&d<0){geste=null;return}
+    if(g.haut&&!g.h)ouvrir('bulletin');
+    g.tire=true;g.F.classList.remove('entre');g.F.style.transition='none'}
+  if(e.cancelable)e.preventDefault();
+  g.d=d;g.pts.push([e.timeStamp,d]);
+  if(g.haut)g.F.style.height=Math.min($('haut').clientHeight-$('bandeau').offsetHeight,Math.max(0,g.h+d))+'px';else g.F.style.transform=`translateY(${Math.max(0,d)}px)`}
+function lacher(e){
+  const g=geste;geste=null;if(!g?.tire)return;
+  const p=g.pts.find(q=>e.timeStamp-q[0]<100),v=p?(g.d-p[1])/Math.max(16,e.timeStamp-p[0]):0,va=s=>s*g.d>(g.haut?60:Math.min(120,g.F.offsetHeight/3))||s*v>.25&&s*g.d>20;   // assez loin, ou d'un coup de doigt
+  if(g.haut?(g.h?va(-1):!va(1)):va(1))fermer();else g.F.style.cssText=''}
+for(const E of[$('bandeau'),...Object.values(FEUILLES).map(([F])=>F)]){E.addEventListener('touchstart',toucher,{passive:true});E.addEventListener('touchmove',tirer,{passive:false});E.addEventListener('touchend',lacher);E.addEventListener('touchcancel',lacher)}
+/* Les feuilles tiennent entre le bandeau et la barre, dont la hauteur dépend du texte et du téléphone */
+const mesurer=new ResizeObserver(()=>{for(const n of['bandeau','barre'])document.documentElement.style.setProperty('--'+n,$(n).offsetHeight+'px')});
+for(const n of['bandeau','barre'])mesurer.observe($(n),{box:'border-box'});   // marges comprises : elles changent quand l'écran tourne
+/* Le clavier du téléphone recouvre le bas de la page : on ajoute sa hauteur sous le texte, pour que le champ de la clé et son bouton restent visibles */
+if(window.visualViewport)visualViewport.onresize=()=>{
+  const clavier=Math.round(innerHeight-visualViewport.height*visualViewport.scale),champ=document.activeElement;
+  document.documentElement.style.setProperty('--clavier',(clavier>100?clavier:0)+'px');
+  if(clavier>100&&champ&&champ.matches('.corps input'))champ.closest('form').scrollIntoView({block:'end'})};
 
 /* ---------- Tuiles : relances, tuiles vides, calculs en arrière-plan ---------- */
 maplibregl.setMaxParallelImageRequests(12);
@@ -583,7 +737,7 @@ const TYPO=['get','txt_typo'],parmi=(...v)=>['in',TYPO,['literal',v]];
 
 const map=new maplibregl.Map({container:'map',center:[6.8276,45.4051],zoom:13.2,pitch:62,bearing:-20,minZoom:6,maxZoom:19,maxPitch:82,hash:true,fadeDuration:0,maxTileCacheZoomLevels:1,attributionControl:false,
   canvasContextAttributes:{antialias:true,powerPreference:'high-performance'},
-  locale:{'Map.Title':'Carte','NavigationControl.ZoomIn':'Zoom avant','NavigationControl.ZoomOut':'Zoom arrière','NavigationControl.ResetBearing':'Remettre le nord en haut','AttributionControl.ToggleAttribution':'Afficher les sources','Popup.Close':'Fermer'},
+  locale:{'Map.Title':'Carte'},
   style:{version:8,glyphs:'https://data.geopf.fr/annexes/ressources/vectorTiles/fonts/{fontstack}/{range}.pbf',
     sources:{
       ombre:altitude(512),        // ombrage : 1 point d'altitude par pixel écran
@@ -618,19 +772,24 @@ const map=new maplibregl.Map({container:'map',center:[6.8276,45.4051],zoom:13.2,
       texte('ville','toponyme_localite_ponc',parmi('BAT_COMMUNE_1','BAT_COMMUNE_2','BAT_COMMUNE_3','BAT_COMMUNE_4','TYPO_A_1','TYPO_A_2','TYPO_A_3','TYPO_A_4'),17,'#14242f','Regular')],
     light:{anchor:'map',position:[1.3,215,40],intensity:.4},
     sky:{'sky-color':'#6fa3cf','horizon-color':'#e3edf4','fog-color':'#dbe6ee','sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.88,'atmosphere-blend':0}}});
-map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
-map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
-map.addControl(new maplibregl.ScaleControl({maxWidth:140}),'bottom-right');
-/* Téléphone : la liste des sources se replie au bout de 8 s, elle reste derrière le bouton « i » */
-if(matchMedia('(max-width:700px),(max-height:500px)').matches)setTimeout(()=>document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'),8000);
+/* L'échelle rejoint le bouton « Légende » ; les sources, tenues à jour par MapLibre, vont dans la feuille qu'il ouvre */
+/* Échelle au centre de l'écran, d'après le zoom. Celle de MapLibre mesure entre deux points du terrain : en 3D, si l'un d'eux tombe derrière une crête, elle affiche 2 km au lieu de 500 m */
+const echelle=document.createElement('div');echelle.className='maplibregl-ctrl-scale';$('reperes').append(echelle);
+function majEchelle(){
+  const metres=40075016.7*Math.cos(map.getCenter().lat*Math.PI/180)/512/2**map.getZoom(),max=100*metres,dix=10**Math.floor(Math.log10(max)),d=dix*[5,3,2,1].find(n=>n*dix<=max);
+  echelle.style.width=Math.round(d/metres)+'px';echelle.textContent=d<1000?d+'\u00a0m':d/1000+'\u00a0km'}
+map.on('move',majEchelle);majEchelle();
+map.addControl(new maplibregl.AttributionControl({compact:false}));$('sources').append(document.querySelector('.maplibregl-ctrl-attrib'));
 /* Tuiles manquantes : on le dit (une face raide sans couleur tromperait), et on relance seul */
-const reprise=new Map();
+const reprise=new Map(),manques=new Set(),QUOI={ombre:'relief',relief:'relief',rochers:'rochers',voile:'ombrage',photo:'photo',plan:'carte IGN',ign:'noms',arbres:'arbres',nuage:'arbres'};
 map.on('error',e=>{const x=e.error,s=e.sourceId;if(x?.name==='AbortError'||x?.status===404)return;console.warn(x?.message||x);
   if(s&&!s.startsWith('s2-'))reessayer(s)});
 function reessayer(s){if(reprise.has(s))return;
-  $('trous').hidden=false;reprise.set(s,setTimeout(()=>{reprise.delete(s);if(map.getSource(s))return map.refreshTiles(s);
+  manques.add(s);majManques();reprise.set(s,setTimeout(()=>{reprise.delete(s);if(map.getSource(s))return map.refreshTiles(s);
     for(const M of[blocs,dalles])for(const[k,v]of M)if(v.echec<Infinity||v.etat==='echec')M.delete(k);viserNuage()},10000))}
-map.on('idle',()=>{if(!reprise.size)$('trous').hidden=true});
+/* Les pentes ont leur propre phrase, sous leurs couleurs */
+function majManques(){const L=[...new Set([...manques].filter(s=>s!=='pentes').map(s=>QUOI[s]||'données'))];$('trous').hidden=!L.length;$('trous').textContent=`Incomplet à l'écran : ${L.join(', ')}. Nouvel essai en cours.`;majPentes()}
+map.on('idle',()=>{if(manques.size&&!reprise.size){manques.clear();majManques()}});
 map.on('dataloading',()=>$('charge').classList.add('on'));
 map.on('idle',()=>{if(!nuageEnRoute())$('charge').classList.remove('on')});
 
@@ -640,6 +799,8 @@ const relief3D=on=>{if(on!==!!map.getTerrain()){map.setTerrain(on?{source:'relie
 const majBati=()=>map.setLayoutProperty('batiments','visibility',map.getTerrain()||['neige','rochers'].includes(fond())?'visible':'none');
 const boutons=()=>{const d3=map.getPitch()>3;$('v3').setAttribute('aria-pressed',d3);$('v2').setAttribute('aria-pressed',!d3)};
 $('v2').onclick=()=>map.easeTo({pitch:0,bearing:0,duration:700});
+$('nord').onclick=()=>map.easeTo({bearing:0,duration:500});
+const aiguille=()=>{$('nord').firstChild.style.transform=`rotate(${-map.getBearing()}deg)`};map.on('rotate',aiguille);aiguille();
 $('v3').onclick=()=>{relief3D(true);map.easeTo({pitch:62,duration:900})};
 map.on('pitch',()=>{if(map.getPitch()>3)relief3D(true);boutons()});
 map.on('moveend',()=>{if(map.getPitch()<1)relief3D(false);boutons()});   // vraie vue à plat : sans cela les falaises penchent
@@ -732,39 +893,47 @@ function montrer(p){
     map.addLayer({id,type:'raster',source:id,layout:{visibility:fond()==='neige'?'visible':'none'},paint:{'raster-fade-duration':0}},'voile')}}
 
 const age=d=>{const a=new Date(),j=Math.round((new Date(a.getFullYear(),a.getMonth(),a.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);return j<=0?"aujourd'hui":j===1?'hier':`il y a ${j} jours`};
-function menuDates(){
-  const b=zone(),k=cleVue(b),s=$('date');s.replaceChildren(new Option('La plus récente dégagée','auto'));
-  for(const p of passages){const c=part(p,b),v=large(b)?null:p.vues.get(k);if(c.couvert<50&&p.cle!==choix)continue;
-    s.add(new Option(`${fdate(p.date,{day:'numeric',month:'short'})}, ${c.couvert<50?'hors de la vue':v?`nuages ${v.nuages} % ici`:`nuages ${c.nuages} % sur 100 km`}`,p.cle))}
-  s.value=choix}
+/* « Avant » et « Après » passent d'une image à l'autre, parmi celles qui couvrent la vue. Sans choix : la plus récente dégagée */
+let candidates=[],attenteImage=0;
+const montree=()=>choix==='auto'?affiche:passages?.find(q=>q.cle===choix);
+function majImages(){
+  const b=zone(),k=cleVue(b),m=montree();candidates=passages.filter(p=>p===m||part(p,b).couvert>=50);
+  const i=candidates.indexOf(m);$('avant').disabled=i>=candidates.length-1;$('apres').disabled=i<1;$('auto').hidden=choix==='auto';
+  if(!m)return;
+  const c=part(m,b),v=large(b)?null:m.vues.get(k);$('imageNom').textContent=fdate(m.date,{day:'numeric',month:'long'});
+  $('imageNote').textContent=`${age(m.date)}, ${c.couvert<50?'hors de la vue':v?`nuages ${v.nuages} % ici`:`nuages ${c.nuages} % sur 100 km`}`;
+  noterFond('neige',`${fdate(m.date,{day:'numeric',month:'short'})} (${age(m.date).replace('il y a ','')})`)}
+const changerImage=d=>{const p=candidates[candidates.indexOf(montree())+d];if(!p)return;choix=p.cle;dire('');majImages();clearTimeout(attenteImage);attenteImage=setTimeout(majNeige,400)};   // plusieurs touchers de suite : une seule image demandée
+$('avant').onclick=()=>changerImage(1);$('apres').onclick=()=>changerImage(-1);
+$('auto').onclick=()=>{choix='auto';majNeige()};
+const sansImage=(titre,note,court)=>{$('imageNom').textContent=titre;$('imageNote').textContent=note;noterFond('neige',court)};
 
+/* Ce qui peut tromper : [phrase de la feuille, mot de la barre]. Un nuage ressemble à de la neige */
 async function avis(p,b){
-  if(part(p,b).couvert<50)return'Cette image ne couvre pas la vue.';
-  if(large(b)){const n=part(p,b).nuages;return n>30?`Nuages sur ${n} % de la zone environ : ils ressemblent à de la neige.`:''}
+  if(part(p,b).couvert<50)return['Cette image ne couvre pas la vue.','hors de la vue'];
+  if(large(b)){const n=part(p,b).nuages;return n>30?[`Nuages sur ${n} % de la zone environ : ils ressemblent à de la neige.`,'nuages']:['']}
   const v=await nuagesVue(p,b).catch(()=>{repos=Date.now()+3e5;return null});
-  if(!v)return'Nuages non vérifiés ici : du blanc peut être un nuage.';
-  if(v.nuages>15)return`Nuages sur ${v.nuages} % de la vue : ils ressemblent à de la neige.`;
-  return voile(p,v,part(p,b).nuages)?'Ciel peut-être voilé ce jour-là : neige et rochers moins nets.':''}
+  if(!v)return['Nuages non vérifiés ici : du blanc peut être un nuage.','nuages ?'];
+  if(v.nuages>15)return[`Nuages sur ${v.nuages} % de la vue : ils ressemblent à de la neige.`,'nuages'];
+  return voile(p,v,part(p,b).nuages)?['Ciel peut-être voilé ce jour-là : neige et rochers moins nets.','voilé ?']:['']}
 
 async function majNeige(){
   const moi=++jeton;if(fond()!=='neige')return;
+  const cherche=()=>sansImage('Recherche…','la dernière image dégagée','recherche…');
   try{
-    if(!passages||Date.now()-lu>72e5){if(!passages)dire('Recherche de la dernière image dégagée…');const q=await chercher();lu=Date.now();passages=q;if(moi!==jeton)return}
-    menuDates();$('choixDate').hidden=false;
+    if(!passages||Date.now()-lu>72e5){if(!passages)cherche();const q=await chercher();lu=Date.now();passages=q;if(moi!==jeton)return}
     const b=zone();let p;
-    if(choix==='auto'){if(!affiche)dire('Recherche de la dernière image dégagée…');p=await choisir();if(moi!==jeton)return}
-    else p=passages.find(q=>q.cle===choix);
-    montrer(p);
-    if(!p){$('dNeige').textContent="Satellite, pas d'image ici";dire('Aucune image satellite ici depuis '+JOURS+' jours : relief seul.');return}
+    if(choix==='auto'){if(!affiche)cherche();p=await choisir();if(moi!==jeton)return}
+    else p=montree();
+    montrer(p);majImages();
+    if(!p){sansImage("Pas d'image ici",`depuis ${JOURS} jours : relief seul`,'relief seul');dire('');return}
     if(echecs>=4){panne(MUET);return}
-    $('dNeige').textContent=`Satellite, ${fdate(p.date)} (${age(p.date)})`;
-    const a=await avis(p,b);if(moi!==jeton)return;
-    menuDates();if(echecs>=4)panne(MUET);else dire(a);
+    const[a,mot]=await avis(p,b);if(moi!==jeton)return;
+    majImages();if(echecs>=4)panne(MUET);else{dire(a);if(mot)noterFond('neige',fdate(p.date,{day:'numeric',month:'short'})+', '+mot)}
   }catch(e){repos=Date.now()+3e5;if(moi!==jeton)return;console.warn(e);panne("La recherche d'images satellite a échoué. Le relief reste disponible.")}}
-$('date').onchange=e=>{choix=e.target.value;majNeige()};
 
 function dire(t){$('etat').textContent=t}
-function panne(t){if(fond()!=='neige')return;dire(t);$('dNeige').textContent='Satellite indisponible, relief seul';const b=document.createElement('button');b.type='button';b.textContent='Réessayer';
+function panne(t){if(fond()!=='neige')return;dire(t);sansImage('Indisponible','relief seul','indisponible');const b=el('button','Réessayer',{type:'button',className:'bouton'});
   b.onclick=()=>{echecs=0;affiche=null;dire('');majNeige()};$('etat').append(b)}
 
 /* ---------- Dates de relevé au centre de la vue (IGN) ---------- */
@@ -776,14 +945,15 @@ async function dateIGN(couche,champ,geom){
 async function majDates(){
   const f=fond(),{lng,lat}=map.getCenter(),cle=[f,lng.toFixed(3),lat.toFixed(3)].join();
   if(cle===cleDates)return;cleDates=cle;   // même endroit, à 100 m près : rien à redemander
-  const moi=++jetonDate,defaut=g=>g==='photo'?$('dPhoto').textContent='Avion IGN, 2023 à 2026 selon le massif':$('dRochers').textContent='LiDAR IGN, relevé en 2021-2022';
+  const moi=++jetonDate,poser=(g,phrase,court)=>{$(g==='photo'?'dPhoto':'dRochers').textContent=phrase;noterFond(g,court)};
+  const defaut=g=>g==='photo'?poser(g,'Prise entre 2023 et 2026 selon le massif, précise à 20 cm.','été'):poser(g,'Relevé LiDAR de 2021-2022, précis à 50 cm.','LiDAR 2021-2022');
   for(const g of ['photo','rochers'])if(g!==f)defaut(g);
   if(f!=='photo'&&f!=='rochers')return;
   try{
-    const d=f==='photo'?await dateIGN('ORTHOIMAGERY.ORTHOPHOTOS.GRAPHE-MOSAIQUAGE:graphe_bdortho','date_vol','geom'):await dateIGN('IGNF_LIDAR-HD_METADONNEE:metadata','date_debut_acquisition','geom');
+    const d=f==='photo'?await dateIGN('ORTHOIMAGERY.ORTHOPHOTOS.GRAPHE-MOSAIQUAGE:graphe_bdortho','date_vol','geom'):await dateIGN('IGNF_LIDAR-HD_METADONNEE:metadata','date_debut_acquisition','geom'),mois=d&&fdate(d,{month:'long',year:'numeric'});
     if(moi!==jetonDate)return;
-    if(f==='photo')$('dPhoto').textContent=d?`Avion IGN, ${fdate(d)} au centre de la vue`:'Pas de photo IGN au centre de la vue';
-    else $('dRochers').textContent=d?`LiDAR IGN, relevé en ${fdate(d,{month:'long',year:'numeric'})}`:"Hors LiDAR IGN : relief d'une autre source, souvent moins précis";
+    if(f==='photo')d?poser(f,`Au centre de la vue : ${fdate(d)}, précise à 20 cm.`,mois):poser(f,'Pas de photo IGN au centre de la vue.','pas de photo ici');
+    else d?poser(f,`Relevé LiDAR au centre de la vue : ${mois}, précis à 50 cm.`,'LiDAR '+d.getFullYear()):poser(f,"Hors LiDAR IGN : relief d'une autre source, souvent moins précis.",'hors LiDAR');
   }catch(e){console.warn(e.message);if(moi===jetonDate){defaut(f);cleDates=''}}}
 
 /* ---------- Pistes et remontées : OpenStreetMap, extraites dans pistes.js (à refaire avec maj-pistes.py) ---------- */
@@ -821,13 +991,11 @@ async function poserPistes(d){   // une source à la fois : chaque envoi à MapL
   nom('piste-nom','pistes','nom',['match',['get','n'],5,'#a85500',couleur],13.4);nom('remontee-nom','remontees','texte',VIOLET,12.8,-.8);
   pistes=d;majPistes()}
 function majPistes(){
-  if(map.getZoom()<10)bulle.remove();
+  if(map.getZoom()<10&&ouverte==='trace')fermer();
   const on={piste:$('pistes').checked,remontee:$('remontees').checked},noms=$('noms').checked;
   if(pistes)for(const l of map.getStyle().layers){const[k,quoi]=l.id.split('-');if(k in on&&quoi)map.setLayoutProperty(l.id,'visibility',on[k]&&(noms||quoi!=='nom')&&!(quoi==='surface'&&$('pentes').checked)?'visible':'none')}
-  $('cles').hidden=!pistes||!on.piste;
-  $('notePistes').hidden=pistes!==false&&!on.piste&&!on.remontee;
-  if(pistes===false){$('notePistes').textContent='Pistes indisponibles : le fichier pistes.js est absent du dossier de cette page, ou abîmé.';$('pistes').disabled=$('remontees').disabled=true}
-  else if(pistes)$('notePistes').textContent=map.getZoom()<10?'Zoomez pour afficher les pistes et les remontées.':`Pointillé : non damée. Gris : non classée. Tracés du ${new Date(pistes.date).toLocaleDateString('fr-FR')}, ouverture du jour inconnue.`}
+  if(pistes===false){$('notePistes').textContent='Pistes indisponibles : le fichier pistes.js est absent du dossier de cette page, ou abîmé.';$('dPistes').textContent='Indisponibles';$('pistes').disabled=$('remontees').disabled=true}
+  else if(pistes){$('dPistes').textContent=map.getZoom()<10?'Zoomez pour les voir':'Pointillé : non damée';$('notePistes').textContent=`Pointillé : non damée. Gris : non classée. Tracés du ${new Date(pistes.date).toLocaleDateString('fr-FR')}, ouverture du jour inconnue.`}}
 $('cles').innerHTML=['Verte','Bleue','Rouge','Noire','Freeride'].map((t,i)=>`<span style="border-bottom:4px ${i===4?'dashed':'solid'} ${NIVEAUX[i+1][1]}">${t}</span>`).join('');
 /* ---------- Itinéraires de ski de randonnée : Fondation Petzl et IGN, extraits dans rando.js (à refaire avec maj-rando.py) ---------- */
 let rando=null,choisi=null;   // rando : comme « pistes » ; choisi : itinéraire mis en valeur
@@ -845,68 +1013,74 @@ async function poserRando(d){
   poser('rando-trait','rando',{paint:{'line-color':ROSE,'line-width':epais(1,0)}});
   rando=d;majRando()}
 function majRando(){
-  const on=$('rando').checked;$('noteRando').hidden=rando!==false&&!on;
-  if(rando===false){$('noteRando').textContent="Itinéraires et bulletin d'avalanche indisponibles : le fichier rando.js est absent du dossier de cette page, ou abîmé.";$('rando').disabled=true;return}
+  const on=$('rando').checked;
+  if(rando===false){$('noteRando').textContent="Itinéraires et bulletin d'avalanche indisponibles : le fichier rando.js est absent du dossier de cette page, ou abîmé.";$('dRando').textContent='Indisponibles';$('rando').disabled=true;return}
   if(!rando)return;
   for(const l of ['rando-choix','rando-bord','rando-trait'])map.setLayoutProperty(l,'visibility',on?'visible':'none');
-  $('noteRando').textContent=map.getZoom()<10?'Zoomez pour afficher les itinéraires.':`Bordure jaune : passage délicat. Touchez un tracé pour son nom. Fondation Petzl, édition du ${new Date(rando.edition).toLocaleDateString('fr-FR')}, sans tenir compte de la neige du jour.`}
+  $('dRando').textContent=map.getZoom()<10?'Zoomez pour les voir':'Bordure jaune : passage délicat';
+  $('noteRando').textContent=`Touchez un tracé pour son nom. Fondation Petzl, édition du ${new Date(rando.edition).toLocaleDateString('fr-FR')}, sans tenir compte de la neige du jour.`}
 function choisirItineraire(k){
   if(k===choisi)return;choisi=k;
   map.getSource('rando-choisi')?.setData({type:'FeatureCollection',features:k===null?[]:rando.troncons.flatMap(([,T],i)=>T.includes(k)?[objet('LineString',rando.lignes[i],{})]:[])})}
 /* Plusieurs itinéraires partagent souvent la même montée : on les liste, et celui qu'on touche ressort sur la carte */
 function listeItineraires(I){
   const L=document.createElement('div');L.className='itineraires';
-  L.append(...I.map(k=>{const[nom,km,variantes]=rando.itineraires[k],b=document.createElement('button'),s=document.createElement('small');b.type='button';
-    s.textContent=variantes?`Ski de rando, plusieurs variantes, environ ${Math.round(km)} km chacune`:`Ski de rando, tracé de ${km.toLocaleString('fr-FR')} km`;b.append(nom,s);
+  L.append(...I.map(k=>{const[nom,km,variantes]=rando.itineraires[k],b=el('button',nom,{type:'button'}),s=el('small');
+    s.textContent=variantes?`Ski de rando, plusieurs variantes, environ ${Math.round(km)} km chacune`:`Ski de rando, tracé de ${km.toLocaleString('fr-FR')} km`;b.append(s);
     b.onclick=()=>{choisirItineraire(k);for(const a of L.children)a.setAttribute('aria-pressed',a===b)};b.setAttribute('aria-pressed',false);return b}));
   if(I.length===1)L.firstChild.click();
   return L}
-$('rando').onchange=()=>{bulle.remove();choisirItineraire(null);majRando()};
+$('rando').onchange=majRando;
 
-/* Un clic sur un tracé donne son nom et son type */
-const CIBLES=['piste-surface','piste-bord','remontee-bord','rando-bord'],bulle=new maplibregl.Popup({maxWidth:'280px',closeOnClick:false});
+/* Toucher un tracé donne son nom et son type ; toucher la carte ailleurs ferme la feuille ouverte */
+const CIBLES=['piste-surface','piste-bord','remontee-bord','rando-bord'];
 const sous=({x,y},m)=>{const layers=CIBLES.filter(l=>map.getLayer(l));return layers.length?map.queryRenderedFeatures([[x-m,y-m],[x+m,y+m]],{layers,filter:['!=',['get','seule'],0]}):[]};
 map.on('click',e=>{
-  const vus=new Set(),L=[],I=new Set();let delicat=false;
+  if(ouverte&&ouverte!=='trace')return fermer();
+  const vus=new Set(),L=[],I=new Set();let delicat=false,appareil=false,libres=0;
   for(const{properties:p,source}of sous(e.point,7)){
     if(source==='rando'){for(const k of rando.troncons[p.i][1])I.add(k);delicat||=!!p.delicat;continue}
     const titre=p.nom||(p.genre??(p.liaison?'Liaison entre pistes':NIVEAUX[p.n][0])),suite=p.genre?p.genre+(p.places>1?`, ${p.places} places`:''):(p.liaison&&!p.n?'Liaison entre pistes':NIVEAUX[p.n][0]+(p.liaison?', liaison':''))+(p.brut?', non damée':'');
-    if(vus.has(titre+suite))continue;vus.add(titre+suite);
-    const l=document.createElement('p'),b=document.createElement('b');b.textContent=titre;l.append(b,...(suite!==titre?[suite]:[]));L.push(l)}
+    if(vus.has(titre+suite))continue;vus.add(titre+suite);appareil=!!p.genre;libres+=!p.genre&&p.n===5;
+    const l=el('p');l.append(el('b',titre),...(suite!==titre?[suite]:[]));L.push(l)}
   choisirItineraire(null);
-  if(!L.length&&!I.size)return bulle.remove();
-  const bloc=document.createElement('div'),P=$('panneau').getBoundingClientRect(),cote=P.right<innerWidth-60,top=10+document.querySelector('.maplibregl-ctrl-top-right').offsetTop,bord={g:cote?P.right+8:8,d:innerWidth-8,h:top,b:(cote?innerHeight:P.top)-8};
-  if(delicat)bloc.append(el('p','Passage délicat ici (bordure jaune)'));
-  if(I.size>3)bloc.append(el('p',I.size+' itinéraires passent ici, faites défiler'));
-  if(I.size)bloc.append(listeItineraires([...I].sort((a,b)=>rando.itineraires[a][1]-rando.itineraires[b][1])));
-  bloc.append(...L.slice(0,4));bloc.style.cssText=`max-height:${Math.max(90,Math.min(300,bord.b-bord.h-34))}px;overflow-y:auto`;
-  bulle.setPadding(cote?{top,right:60,bottom:40,left:P.right+8}:{top,right:8,bottom:innerHeight-P.top+50,left:8});
-  bulle.setLngLat(e.lngLat).setDOMContent(bloc).addTo(map);
-  cadrer(bord,3)});
-/* La bulle dépasse : on décale la carte. Elle peut alors changer de côté, d'où le nouveau contrôle après chaque décalage */
-function cadrer(bord,essais){
-  const b=bulle.getElement()?.getBoundingClientRect();if(!b||!essais)return;
-  const dx=Math.min(0,b.left-bord.g)||Math.max(0,b.right-bord.d),dy=Math.min(0,b.top-bord.h)||Math.max(0,b.bottom-bord.b);
-  if(Math.hypot(dx,dy)<2)return;
-  if(suivie){suivie=false;etatPosition()}
-  map.once('moveend',()=>cadrer(bord,essais-1));map.panBy([dx,dy],{duration:180})}
-map.on('mousemove',e=>{if(!map.isMoving())map.getCanvas().style.cursor=sous(e.point,4).length?'pointer':''});
-$('pistes').onchange=$('remontees').onchange=()=>{bulle.remove();majPistes()};
+  if(!L.length&&!I.size)return fermer();
+  const titre=I.size&&L.length||libres&&libres<L.length?'Tracés à cet endroit':I.size>1?I.size+' itinéraires passent ici':I.size?'Itinéraire':libres?NIVEAUX[5][0]:L.length>1?'Pistes et remontées':appareil?'Remontée mécanique':'Piste';
+  if(L.length===1&&L[0].textContent===titre)L.pop();   // tracé sans nom : le titre dit déjà tout
+  const Z=[];
+  if(delicat)Z.push(el('p','Passage délicat ici (bordure jaune)',{className:'avert'}));
+  const prudence=I.size||libres?[el('p',document.querySelector('#fAfficher .avert').textContent,{className:'avert'})]:[],longue=I.size>2;   // longue liste : elle défile, l'avertissement passe devant
+  if(longue)Z.push(...prudence);
+  if(I.size)Z.push(listeItineraires([...I].sort((a,b)=>rando.itineraires[a][1]-rando.itineraires[b][1])));
+  Z.push(...L.slice(0,4));if(!longue)Z.push(...prudence);
+  $('titreTrace').textContent=titre;
+  $('trace').replaceChildren(...Z);if(ouverte!=='trace')ouvrir('trace');else $('trace').scrollTop=0;
+  degager(vise=e.lngLat)});
+/* La feuille cacherait l'endroit touché : on fait glisser l'image, pas la caméra. En 3D, déplacer la caméra changerait le point de vue et l'endroit passerait derrière une crête. Tout revient en place à la fermeture */
+let vise=null;
+function degager(lieu){
+  /* offset… : la place finale de la feuille, qui est encore en train de monter */
+  const q=map.project(lieu),f=$('fTrace'),m=map.getPadding(),large=f.offsetWidth<innerWidth,haut=innerHeight-$('barre').offsetHeight-f.offsetHeight-30,droite=f.offsetLeft+f.offsetWidth+30;
+  const cache=!large?q.y-haut:q.y>haut&&q.x<droite?droite-q.x:0;
+  if(cache>0)map.easeTo({padding:large?{...m,left:m.left+2*cache}:{...m,bottom:m.bottom+2*cache},duration:200})}
+function recadrer(){
+  const m=map.getPadding();
+  if(ouverte!=='trace'&&(m.bottom>.5||m.left>.5)&&!map.isMoving())map.easeTo({padding:{top:0,bottom:0,left:0,right:0},duration:200})}
+map.on('moveend',()=>setTimeout(recadrer));
+map.on('resize',()=>{const m=map.getPadding();if(m.bottom||m.left){map.setPadding({top:0,bottom:0,left:0,right:0});if(ouverte==='trace')degager(vise)}});   // écran tourné
+$('pistes').onchange=$('remontees').onchange=majPistes;
 
 /* ---------- Ma position ---------- */
 /* La position n'est pas enregistrée, mais les services de cartes voient la zone affichée. Suivie : la carte se recentre à chaque mesure, jusqu'à ce qu'on la fasse glisser */
 const RAD=Math.PI/180;
-const bloc=document.createElement('div'),texteP=document.createElement('div'),iciP=document.createElement('p'),noteP=document.createElement('p'),boutonP=document.createElement('button');
-bloc.className='maplibregl-ctrl position';noteP.setAttribute('role','status');boutonP.type='button';iciP.className='ici';texteP.append(iciP,noteP);bloc.append(texteP,boutonP);
-boutonP.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>';
-map.addControl({onAdd:()=>bloc,onRemove:()=>bloc.remove()},'bottom-right');
+const iciP=$('lieuIci'),noteP=$('notePosition'),boutonP=$('position');
 const point=document.createElement('div');point.className='moi';
 const repere=new maplibregl.Marker({element:point,opacityWhenCovered:'.45'});
 let veille=null,suivie=false,mesure=null,horloge=0,debut=0,cadre=0;   // cadre : précision qui a obligé à voir large, 0 sinon
 const distance=m=>m<1000?Math.max(1,Math.round(m))+' m':(m/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km';
 function etatPosition(note){
   const e=veille===null?'non':!mesure?'cherche':suivie?'suivie':'vue';boutonP.dataset.etat=e;
-  boutonP.title={non:'Afficher ma position',cherche:'Arrêter la recherche',vue:'Recentrer sur ma position',suivie:'Masquer ma position'}[e];boutonP.setAttribute('aria-label',boutonP.title);
+  boutonP.title={non:'Afficher ma position',cherche:'Arrêter la recherche',vue:'Recentrer sur ma position',suivie:'Masquer ma position'}[e];boutonP.setAttribute('aria-label',boutonP.title);boutonP.lastElementChild.textContent={non:'Position',cherche:'Cherche',vue:'Position',suivie:'Suivi'}[e];
   if(note!==undefined&&note!==noteP.textContent)noteP.textContent=note}
 function cercle({lng,lat},r){const c=[];for(let i=0;i<=48;i++){const a=i/24*Math.PI;c.push([lng+r*Math.cos(a)/(111320*Math.cos(lat*RAD)),lat+r*Math.sin(a)/110574])}
   return{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[c]}}}
@@ -965,7 +1139,7 @@ window.regarder=regarder;
 function arreterPosition(note=''){
   removeEventListener('deviceorientationabsolute',boussole);window.Appli?.boussole(false);repereF.remove();regard=cap=altitudeIci=null;flou=false;fleche.classList.remove('floue');
   if(veille!==null)navigator.geolocation.clearWatch(veille);
-  clearInterval(horloge);veille=mesure=null;suivie=false;repere.remove();dessinerPrecision();ecrireIci();etatPosition(note);
+  clearInterval(horloge);veille=mesure=null;dernierIci='';suivie=false;repere.remove();dessinerPrecision();ecrireIci();etatPosition(note);majAvalanche();
   if(note)setTimeout(()=>{if(noteP.textContent===note)etatPosition('')},12000)}
 function recentrer(premiere){
   const{lieu,precision}=mesure;
@@ -979,7 +1153,7 @@ function recue({coords:c,timestamp}){
   const bouge=premiere||lieu.distanceTo(mesure.dessin)>1||Math.abs(c.accuracy-mesure.precision)>Math.max(1,mesure.precision*.1);
   // Heure de réception pour une mesure précise : l'heure du GPS peut différer de celle du téléphone. Une position approximative peut dater de 10 min
   mesure={lieu,precision:bouge?c.accuracy:mesure.precision,quand:c.accuracy>200?timestamp:Date.now(),dessin:bouge?lieu:mesure.dessin};
-  if(bouge){repere.setLngLat(lieu);if(cap!==null)repereF.setLngLat(lieu);if(premiere){if(cap!==null)repereF.addTo(map);repere.addTo(map)}orienter();dessinerPrecision();altitudeIci=altitudeGps(c.altitude);ecrireIci();majAltitude(lieu,c.altitude)}   // celle du GPS en attendant la tuile, jamais celle d'avant
+  if(bouge){repere.setLngLat(lieu);if(cap!==null)repereF.setLngLat(lieu);if(premiere){if(cap!==null)repereF.addTo(map);repere.addTo(map)}orienter();dessinerPrecision();altitudeIci=altitudeGps(c.altitude);ecrireIci();majAltitude(lieu,c.altitude);suivreMassif()}   // celle du GPS en attendant la tuile, jamais celle d'avant
   if(suivie&&(premiere||c.accuracy<cadre/2&&!map.isMoving()))recentrer(true);   // la précision s'améliore : on se rapproche
   else if(suivie&&!map.isMoving()){const a=map.project(lieu),b=map.project(map.getCenter());if(Math.hypot(a.x-b.x,a.y-b.y)>12)recentrer()}   // pas de tremblement à l'arrêt, pas de geste coupé
   surveiller()}
@@ -990,7 +1164,7 @@ function surveiller(){
   etatPosition(vieille?`Dernière position il y a ${s<90?Math.round(s)+' s':Math.round(s/60)+' min'}, à ${distance(mesure.precision)} près`:mesure.precision>200?`Position approximative, à ${distance(mesure.precision)} près`:`À ${distance(mesure.precision)} près`)}
 boutonP.onclick=()=>{
   if(veille!==null&&(suivie||!mesure))return arreterPosition();
-  suivie=true;bulle.remove();if(petit.matches)replier(true);
+  suivie=true;fermer();
   if(veille!==null){etatPosition();return recentrer(true)}
   if(!navigator.geolocation)return arreterPosition('Position indisponible sur cet appareil.');
   debut=Date.now();window.Appli?window.Appli.boussole(true):addEventListener('deviceorientationabsolute',boussole);
@@ -1010,7 +1184,6 @@ const SITE_MF='https://meteofrance.com/meteo-montagne/alpes-du-',PORTAIL='https:
 const recents={},memoire={lire(k){if(k in recents)return recents[k];try{return JSON.parse(localStorage.getItem(k))}catch{return null}},ecrire(k,v){recents[k]=v;try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}};   // recents : si le navigateur refuse d'enregistrer
 let massifs=null,massif=null,refus='',essais=new Map(),dessine='';
 const heure=d=>fdate(d,{weekday:'long',day:'numeric',month:'long',hour:'numeric'});
-const el=(nom,texte='',o={})=>Object.assign(document.createElement(nom),{textContent:texte},o);
 function lireBulletin(xml,code){
   const d=new DOMParser().parseFromString(xml,'text/xml'),r=d.documentElement;
   if(r.nodeName!=='BULLETINS_NEIGE_AVALANCHE'||+r.getAttribute('ID')!==code)throw new Error('bulletin illisible');
@@ -1024,60 +1197,82 @@ function lireBulletin(xml,code){
 function rosePentes(P){
   const s=P.map((on,i)=>{const p=k=>{const a=(i*45+k)*RAD;return`${(46+34*Math.sin(a)).toFixed(1)} ${(46-34*Math.cos(a)).toFixed(1)}`};return`<path d="M46 46L${p(-22.5)}A34 34 0 0 1 ${p(22.5)}Z" fill="${on?'#14242f':'#fff'}" stroke="#8fa1ad"/>`}).join('');
   const t=[['N',46,9],['E',87,50],['S',46,91],['O',5,50]].map(([l,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="11" font-weight="600" fill="#14242f">${l}</text>`).join('');
-  return`<svg viewBox="0 0 92 92" width="92" height="92" aria-hidden="true">${s}${t}</svg>`}
-const lienMF=()=>el('a','Voir le bulletin sur le site de Météo-France',{href:SITE_MF+(massif&&['Alpes du Sud'].includes(massif.region)?'sud':'nord')+'/risques-avalanche',target:'_blank',rel:'noopener'});
-const metresFr=h=>(+h).toLocaleString('fr-FR')+' m';
-function dessinerBulletin(b){
-  const Z=$('bulletin'),D=[],titre=t=>D.push(el('h2',t)),para=t=>{if(t)D.push(el('p',t))};
-  if(b.vigilance)titre(`Vigilance ${b.vigilance} avalanches`);if(b.avis)D.push(el('h2',b.avis));
+  return`<svg viewBox="0 0 92 92" width="104" height="104" aria-hidden="true">${s}${t}</svg>`}
+const auSud=()=>massif?massif.region==='Alpes du Sud':map.getCenter().lat<45;
+const lienMF=(texte,o)=>el('a',texte,{href:SITE_MF+(auSud()?'sud':'nord')+'/risques-avalanche',target:'_blank',rel:'noopener',...o});
+const metresFr=h=>(+h).toLocaleString('fr-FR')+'\u00a0m';
+/* « aujourd'hui à 5 h 40 », « hier à 18 h », « lundi à 18 h », puis la date. Jamais l'heure seule : « depuis 5 h » se lirait « depuis cinq heures » */
+const quand=d=>{
+  const j=Math.round((new Date().setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5),m=d.getMinutes();
+  return`${j===0?"aujourd'hui":j===1?'hier':j===-1?'demain':fdate(d,Math.abs(j)<7?{weekday:'long'}:{day:'numeric',month:'long'})} à ${d.getHours()} h${m?' '+String(m).padStart(2,'0'):''}`};
+function dessinerBulletin(b,perime){
+  const D=[],titre=t=>D.push(el('h3',t)),para=t=>{if(t)D.push(el('p',t))};
+  if(b.vigilance)titre(`Vigilance ${b.vigilance} avalanches`);if(b.avis)titre(b.avis);
+  D.push(el('small',perime?`Périmé depuis ${heure(b.fin)} : ne vous y fiez plus. Pour le massif au centre de la carte.`:`Valable jusqu'à ${heure(b.fin)}. Pour le massif au centre de la carte.`));
   const rose=el('div','',{className:'rose'}),noms=['nord','nord-est','est','sud-est','sud','sud-ouest','ouest','nord-ouest'].filter((_,i)=>b.pentes[i]);
-  rose.innerHTML=rosePentes(b.pentes);const q=el('div');q.append(el('p',noms.length===8?'Pentes les plus dangereuses : toutes les orientations.':noms.length?`Pentes les plus dangereuses : ${noms.join(', ')}.`:'Aucune orientation signalée comme plus dangereuse.'));if(b.notePentes)q.append(el('p',b.notePentes));rose.append(q);D.push(rose);
+  rose.innerHTML=rosePentes(b.pentes);const q=el('div'),o=el('p',noms.length?'Pentes les plus dangereuses : ':'Aucune orientation signalée comme plus dangereuse.');if(noms.length)o.append(el('b',noms.length===8?'toutes les orientations.':noms.join(', ')+'.'));q.append(o);if(b.notePentes)q.append(el('p',b.notePentes));rose.append(q);D.push(rose);
+  const voir=el('label','',{className:'coche voir'});voir.append(el('input','',{type:'checkbox',id:'voirPentes',checked:$('pentes').checked,onchange:()=>$('pentes').click()}),el('span','Voir les pentes dès 30° sur la carte'));D.push(voir);
   if(b.skieur||b.naturel){if(b.skieur){titre('Déclenchements par les skieurs');para(b.skieur)}if(b.naturel){titre('Départs spontanés');para(b.naturel)}}else if(b.resume){titre('En résumé');para(b.resume)}
   if(b.stabilite){titre('Stabilité du manteau neigeux');para(b.stabilite)}
   if(b.neige){titre('Qualité de la neige');para(b.neige)}
-  if(b.niveaux.length){titre('Épaisseur de neige hors piste');para(b.niveaux.map(([h,n,s])=>`${metresFr(h)} : ${n} cm au nord, ${s} cm au sud`).join('\n'));if(b.limites.every(h=>h>0))para(`Neige continue à partir de ${metresFr(b.limites[0])} au nord, ${metresFr(b.limites[1])} au sud.`)}
+  if(b.niveaux.length){titre('Épaisseur de neige hors piste');const T=el('table'),ligne=(P,t,[a,...V],n)=>{const l=P.insertRow();l.append(el('th',a,{scope:n}),...V.map(v=>el(t,v,t==='th'?{scope:'col'}:{})))};
+    ligne(T.createTHead(),'th',['Altitude','Versant nord','Versant sud'],'col');const C=T.createTBody();for(const[h,n,s]of b.niveaux)ligne(C,'td',[metresFr(h),n+' cm',s+' cm'],'row');D.push(T);
+    if(b.limites.every(h=>h>0))para(`Neige continue à partir de ${metresFr(b.limites[0])} au nord, ${metresFr(b.limites[1])} au sud.`)}
   if(b.meteo){titre('Météo');para(b.meteo)}
   if(b.suite){titre(isNaN(b.jourSuite)?'Ensuite':'Tendance pour '+fdate(b.jourSuite,{weekday:'long',day:'numeric',month:'long'}));para(b.suite)}
-  const p=el('p',`Extrait du bulletin de Météo-France rédigé ${heure(b.emis)}. La neige fraîche jour par jour, le tableau météo et les situations types sont sur son site. `);p.style.marginTop='14px';p.append(lienMF());
-  D.push(p);if(refus)D.push(...formulaireCle());else D.push(el('button','Oublier ma clé Météo-France',{type:'button',className:'lien',onclick:()=>{memoire.ecrire('cleMF',null);for(const q of massifs)memoire.ecrire('bra-'+q.code,null);majAvalanche()}}));
-  Z.replaceChildren(...D)}
+  D.push(el('p',document.querySelector('#fAfficher .avert').textContent,{className:'avert'}),el('p',`Extrait du bulletin de Météo-France rédigé ${heure(b.emis)}. La neige fraîche jour par jour, le tableau météo et les situations types sont sur son site.`,{className:'note'}),lienMF('Voir le bulletin complet sur leur site',{className:'lien'}));
+  if(refus)D.push(...formulaireCle());else D.push(el('button','Oublier ma clé Météo-France',{type:'button',className:'lien',onclick:()=>{memoire.ecrire('cleMF',null);for(const q of massifs)memoire.ecrire('bra-'+q.code,null);majAvalanche()}}));
+  $('bulletin').replaceChildren(...D)}
 function formulaireCle(){
   const L=el('ol'),li=(t,...x)=>{const e=el('li',t);e.append(...x);L.append(e)};
-  li('Créez un compte gratuit sur ',el('a','le portail de Météo-France',{href:PORTAIL,target:'_blank',rel:'noopener'}),'.');li('Abonnez-vous à « Bulletin Avalanche », puis générez une clé (« API Key »).');li('Collez la clé ici. Elle reste sur cet appareil.');
-  const f=el('form'),i=el('input','',{type:'text',placeholder:'Clé Météo-France',autocomplete:'off',spellcheck:false}),n=el('p',refus);i.setAttribute('aria-label','Clé Météo-France');n.style.cssText='font-weight:600;color:var(--vif);margin-top:8px';n.setAttribute('role','alert');
-  f.append(i,el('button','Enregistrer',{type:'submit'}),n);
+  const f=el('form'),i=el('input','',{type:'text',id:'cleMF',placeholder:'Clé Météo-France',autocomplete:'off',spellcheck:false}),n=el('p',refus);n.setAttribute('role','alert');
+  f.append(el('label','Collez la clé ici. Elle reste sur cet appareil.',{htmlFor:'cleMF'}),i,n,el('button','Enregistrer',{type:'submit',className:'bouton gros'}));
+  li('Créez un compte gratuit.',el('a','Ouvrir le portail Météo-France',{href:PORTAIL,target:'_blank',rel:'noopener',className:'bouton'}));li('Abonnez-vous à « Bulletin Avalanche », puis générez une clé (« API Key ») et copiez-la.');li('',f);
   f.onsubmit=e=>{e.preventDefault();const c=i.value.replace(/\s/g,'');if(!/^[\w.=+\/~-]{20,}$/.test(c)){n.textContent="Ce texte ne ressemble pas à une clé : copiez-la en entier.";return}
-    refus='';essais.clear();memoire.ecrire('cleMF',c);dessine='';majAvalanche()};
-  return[el('h2',refus?'Changer de clé':'Pour lire le bulletin directement ici'),L,f]}
-function enTete(n,titre,note,{perime=false,vide=false}={}){
-  $('risque').textContent=n||'–';$('risque').style.cssText=n?`background:${TEINTES[n]};color:${n===5?'#fff':'#14242f'}`:'';
-  for(const[k,v]of[['titreRisque',titre],['noteRisque',note]])if($(k).textContent!==v)$(k).textContent=v;
-  $('avalanche').classList.toggle('perime',perime);$('avalanche').classList.toggle('vide',vide)}
+    refus='';essais.clear();memoire.ecrire('cleMF',c);dessine='';i.blur();majAvalanche()};
+  return[el('h3',refus?'Changer de clé':"Ou l'afficher ici, chaque jour"),el('p','Météo-France demande une clé gratuite, à saisir une seule fois. Faites-le chez vous, avec du réseau.'),L]}
+/* Le risque reste lisible en permanence : 1 à 5, « ? » s'il est inconnu, « – » hors des massifs suivis */
+function enTete(risque,titre,note){
+  $('risque').style.cssText=TEINTES[risque]?`background:${TEINTES[risque]};color:${risque===5?'#fff':'#14242f'}`:'';
+  for(const[k,v]of[['risque',risque],['titreRisque',titre],['noteRisque',note]]){const t=String(v).replace(/ (?=[:;!?»])/g,'\u00a0');if($(k).textContent!==t)$(k).textContent=t}}
+const massifDe=({lng,lat})=>massifs.find(q=>q.anneaux.some(a=>dansAnneau(lng,lat,a)))||null;
+/* La carte montre un autre endroit que le massif où l'on se trouve : le dire, avec son risque si son bulletin est déjà gardé. Rien si la position est trop vague pour en être sûr */
+const massifIci=()=>mesure&&mesure.precision<=200&&massifs?massifDe(mesure.lieu):null;
+function pasLeVotre(m){
+  const v=massifIci();if(!v||v===m)return'';
+  let b=null;try{const g=memoire.lire('bra-'+v.code);b=g&&lireBulletin(g.xml,v.code)}catch{}
+  const lui=v.nom+(b?.risque&&Date.now()<b.fin?', risque '+NOMS_RISQUE[b.risque]:'');
+  return m?`Pas votre massif (${lui}). `:`Votre massif : ${lui}. `}
+let dernierIci='';
+function suivreMassif(){const v=massifIci()?.code??'';if(v!==dernierIci){dernierIci=v;majAvalanche()}}
 async function majAvalanche(){
   if(!massifs)return;
-  const{lng,lat}=map.getCenter(),m=massif=massifs.find(q=>q.anneaux.some(a=>dansAnneau(lng,lat,a)))||null,cle=memoire.lire('cleMF');
-  $('avalanche').hidden=!m;if(!m)return;
-  const k='bra-'+m.code,garde=memoire.lire(k),essai=essais.get(m.code)||{quand:0,probleme:''};let g=garde,probleme=essai.probleme;
+  const m=massif=massifDe(map.getCenter()),cle=memoire.lire('cleMF');
+  if(!m){const etat='hors'+auSud();if(dessine!==etat){dessine=etat;$('bulletin').replaceChildren(el('p',"L'application suit les bulletins de Météo-France pour les massifs des Alpes françaises. Le centre de la carte n'est dans aucun d'eux."),el('p',"Le danger d'avalanche existe aussi ici : cherchez le bulletin local.",{className:'avert'}),lienMF('Voir les bulletins de Météo-France',{className:'lien'}))}
+    return enTete('–','Hors des massifs suivis',pasLeVotre(null)+'Le danger existe aussi ici : cherchez le bulletin local.')}
+  const k='bra-'+m.code,garde=memoire.lire(k),essai=essais.get(m.code)||{quand:0,probleme:'',court:''};let g=garde,probleme=essai.probleme,court=essai.court;
   if(!garde&&(!cle||refus)){
-    const etat=[m.code,refus].join();if(dessine!==etat){dessine=etat;const p=el('p');p.append(lienMF());$('bulletin').replaceChildren(p,...formulaireCle())}
-    enTete(0,'Avalanches, '+m.nom,refus||'Bulletin de Météo-France à relier',{vide:!refus});if(!cle)return}
+    const etat=[m.code,refus].join();if(dessine!==etat){dessine=etat;$('bulletin').replaceChildren(lienMF('Lire sur le site de Météo-France',{className:'bouton gros'}),...formulaireCle())}
+    refus?enTete('?',m.nom+' : risque inconnu','Clé Météo-France à changer. Touchez ici.'):enTete('?',m.nom+' : risque non affiché','Touchez ici pour lire le bulletin.');if(!cle)return}
   else afficher();
   function afficher(){
-    let b=null;try{b=g&&lireBulletin(g.xml,m.code)}catch(e){console.warn(e.message);probleme='Bulletin reçu illisible.'}
-    if(!b){dessine='';$('bulletin').replaceChildren(el('p',probleme||'Lecture du bulletin…'),lienMF());return enTete(0,'Avalanches, '+m.nom,probleme||'Lecture du bulletin…')}
-    const perime=Date.now()>b.fin,etat=m.code+refus+g.xml;if(dessine!==etat){dessine=etat;dessinerBulletin(b)}
-    enTete(b.risque,`${m.nom} : ${perime?'bulletin périmé':'risque '+(NOMS_RISQUE[b.risque]||'non chiffré')}`,perime?`Depuis ${heure(b.fin)}. ${probleme||'Le suivant paraît vers 16 h.'}`:`${b.vigilance?`Vigilance ${b.vigilance}. `:''}${b.phrase} Valable jusqu'à ${heure(b.fin)}.${probleme?` Non revérifié depuis ${heure(g.lu)} : ${probleme}`:''}`,{perime})}
+    let b=null;try{b=g&&lireBulletin(g.xml,m.code)}catch(e){console.warn(e.message);probleme='Bulletin reçu illisible.';court='bulletin illisible'}
+    if(!b){dessine='';$('bulletin').replaceChildren(el('p',probleme||'Lecture du bulletin…'),lienMF('Lire sur le site de Météo-France',{className:'bouton gros'}));return enTete('?',probleme?m.nom+' : risque inconnu':m.nom,probleme||'Lecture du bulletin…')}
+    const perime=Date.now()>b.fin,etat=[m.code,refus,perime,g.xml].join();if(dessine!==etat){dessine=etat;dessinerBulletin(b,perime)}
+    if(perime)enTete('?',m.nom+' : bulletin périmé',`Depuis ${quand(b.fin)}. ${probleme||'Le suivant paraît vers 16 h.'}`);
+    else enTete(b.risque||'?',`${m.nom} : risque ${NOMS_RISQUE[b.risque]||'non chiffré'}`,`${b.vigilance?`Vigilance ${b.vigilance} avalanches. `:''}${pasLeVotre(m)}${b.phrase}${probleme?` Dernière vérification ${quand(new Date(g.lu))} : ${court}.`:''}`)}
   if(Date.now()-(garde?.lu||0)<18e5||Date.now()-essai.quand<12e4)return;   // une demande par massif et par demi-heure ; après un échec, pas avant 2 min
-  const tente={quand:Date.now(),probleme:''};essais.set(m.code,tente);probleme='';
+  const tente={quand:Date.now(),probleme:'',court:''};essais.set(m.code,tente);probleme='';
   try{
     const r=await fetch(`https://public-api.meteofrance.fr/public/DPBRA/v1/massif/BRA?id-massif=${m.code}&format=xml`,{headers:{apikey:cle},signal:AbortSignal.timeout(15000)});
-    if(r.status===401||r.status===403){refus='Météo-France refuse cette clé : elle a peut-être expiré.';tente.probleme=refus+' À changer en bas du bulletin.';return majAvalanche()}
+    if(r.status===401||r.status===403){refus='Météo-France refuse cette clé : elle a peut-être expiré.';tente.probleme=refus;tente.court='clé à changer, en bas du bulletin';return majAvalanche()}
     if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
     const xml=await r.text();lireBulletin(xml,m.code);g={xml,lu:Date.now()};refus='';memoire.ecrire(k,g)}   // illisible : on garde l'ancien
-  catch(e){console.warn(e.message);probleme=e.status===404?'Pas de bulletin pour ce massif en ce moment.':'Météo-France ne répond pas, nouvel essai dans 2 minutes.';tente.probleme=probleme}
+  catch(e){console.warn(e.message);tente.probleme=e.status===404?'Pas de bulletin pour ce massif en ce moment.':'Météo-France ne répond pas, nouvel essai dans 2 minutes.';tente.court=e.status===404?"Météo-France n'a plus de bulletin pour ce massif":'Météo-France ne répond pas'}
   if(massif===m)majAvalanche()}   // réaffiche ; la demande est trop récente pour repartir
 setInterval(majAvalanche,6e4);   // un bulletin peut se périmer pendant que la carte reste ouverte
-fichierRando.then(d=>{if(d){massifs=d.massifs.map(([code,nom,A,region])=>({code,nom,region,anneaux:A.map(decoder)}));majAvalanche()}else $('avalanche').hidden=true});
+fichierRando.then(d=>{if(d){massifs=d.massifs.map(([code,nom,A,region])=>({code,nom,region,anneaux:A.map(decoder)}));majAvalanche()}
+  else{enTete('?','Bulletin indisponible','Le fichier rando.js est absent ou abîmé.');$('bulletin').replaceChildren(el('p','Sans ce fichier, la carte ne reconnaît pas les massifs. Réinstallez l\'application.'),lienMF('Lire sur le site de Météo-France',{className:'bouton gros'}))}});
 
 /* ---------- Arbres en 3D : nuage de points LiDAR HD (IGN), une trentaine de points par m² ----------
    Un fichier COPC par km², de 80 à 600 Mo, rangé en arbre de blocs de plus en plus fins : on ne lit que les blocs visibles, plus fins de près */
@@ -1106,7 +1301,7 @@ const stockPret=(async()=>{try{
   catch(e){console.warn('Arbres non gardés : '+e?.message)}})();
 async function compter(B){const m=B.transaction('fiches').objectStore('fiches'),[C,V]=await Promise.all([attendre(m.getAllKeys()),attendre(m.getAll())]);stock.clear();poidsStock=0;C.forEach((c,i)=>{stock.set(c,V[i]);poidsStock+=V[i].poids});majStock()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&base)compter(base).catch(()=>{})});   // un autre onglet a pu ajouter ou effacer
-function majStock(){$('stock').hidden=!$('arbres').checked||!poidsStock;$('stock').querySelector('span').textContent=poidsStock<1e6?'moins de 1 Mo':Math.round(poidsStock/1e6)+' Mo'}
+function majStock(){$('stock').hidden=!poidsStock;$('stock').querySelector('span').textContent=(poidsStock<1e6?'Moins de 1 Mo':Math.round(poidsStock/1e6)+' Mo')+" gardés sur l'appareil"}
 async function garder(L){   // [clé, bloc]
   if(!base||!L.length)return;const F=L.map(([c,p])=>[c,{poids:p.z.byteLength+300,vu:Date.now()}]);
   try{await ecrire(['points','fiches'],(P,Q)=>{L.forEach(([c,p])=>P.put(p,c));F.forEach(([c,f])=>Q.put(f,c))});
@@ -1244,49 +1439,54 @@ const dessinNuage={id:'nuage',type:'custom',renderingMode:'3d',
       gl.uniformMatrix4fv(this.u.M,false,M);gl.bindBuffer(gl.ARRAY_BUFFER,b.vbo);gl.vertexAttribPointer(0,3,gl.UNSIGNED_SHORT,true,8,0);gl.vertexAttribPointer(1,2,gl.UNSIGNED_BYTE,true,8,6);gl.drawArrays(gl.POINTS,0,b.nb)}
     gl.bindVertexArray(null)}};
 
-/* ---------- Panneau ---------- */
+/* ---------- Fond de carte, pentes et arbres ---------- */
 const fond=()=>document.querySelector('[name=fond]:checked').value;
-const TEXTES={
-  neige:"Image réelle. Blanc : neige au soleil, ou nuage. Bleu : neige à l'ombre. Brun : rocher ou sol nu. Gris uni : pas d'image à cet endroit, seulement le relief. Un ombrage LiDAR est ajouté pour faire ressortir les formes.",
-  rochers:"Calculé, pas observé. Brun : rocher probable, là où la pente dépasse 50° (brun franc vers 65°) ou qu'un bloc ressort du terrain. Un couloir raide peut être enneigé. Blanc et bleu : ombrage du relief, pas la neige réelle.",
-  photo:"Photo réelle, sans la neige d'hiver : barres, blocs et dalles se voient directement.",
-  plan:"Pour se repérer et recouper les noms."};
-function majTexte(){const f=fond();$('texte').textContent=TEXTES[f]+(f==='neige'&&map.getZoom()>14.6?" L'image est limitée à 10 m : pour le détail, passez sur Relief et rochers.":'')}
+const NOMS_FOND={neige:'Neige',rochers:'Rochers',photo:"Photo d'été",plan:'Carte IGN'},details={neige:'recherche…',rochers:'LiDAR 2021-2022',photo:'été',plan:'noms, lieux'};
+/* La barre dit toujours quel fond est affiché, et de quand il date */
+function noterFond(f,mot){details[f]=mot;majBarre()}
+function majBarre(){const f=fond();$('bFond').dataset.image=f;$('fondNom').textContent=NOMS_FOND[f];$('fondDetail').textContent=details[f]}
+const majTexte=()=>{$('texte').textContent=map.getZoom()>14.6?'De près, cette image manque de détail : choisissez Relief et rochers.':''};
 function majFond(){
   const f=fond();
   for(const c of ['photo','plan','rochers'])map.setLayoutProperty(c,'visibility',c===f?'visible':'none');
   for(const l of map.getStyle().layers)if(l.id.startsWith('s2-'))map.setLayoutProperty(l.id,'visibility',f==='neige'?'visible':'none');
   map.setLayoutProperty('voile','visibility',f==='neige'?'visible':'none');
-  $('choixDate').hidden=f!=='neige'||!passages;$('reglage').hidden=f!=='neige'&&f!=='rochers';
-  majBati();majNoms();majTexte();dire('');majDates();majNeige()}
+  for(const z of document.querySelectorAll('[data-fond]'))z.hidden=z.dataset.fond!==f;
+  $('reglage').hidden=f!=='neige'&&f!=='rochers';
+  majBati();majNoms();majTexte();majBarre();dire('');majDates();majNeige()}
 function majNoms(){const on=$('noms').checked&&fond()!=='plan';for(const l of map.getStyle().layers)if(l.id.startsWith('nom-'))map.setLayoutProperty(l.id,'visibility',on?'visible':'none');majPistes()}
-function majPentes(){const on=$('pentes').checked;map.setLayoutProperty('pentes','visibility',on?'visible':'none');$('legende').hidden=$('notePente').hidden=!on;
-  $('notePente').textContent=map.getZoom()<12?'Zoomez pour afficher les pentes.':'Calculées sur le relief sans neige, tous les 5 m environ, moins finement au loin ou en vue large. Une zone sans couleur peut cacher un passage raide.'}
-$('legende').innerHTML=[['30-35°','#F1E70B','#14242f'],['35-40°','#F86F21','#14242f'],['40-45°','#F80000','#000'],['45° et +','#CB87BA','#14242f']].map(([t,c,e])=>`<span style="background:${c};color:${e}">${t}</span>`).join('');
+const bande=L=>L.map(([t,c,e])=>`<span style="background:${c};color:${e}">${t}</span>`).join('');
+$('legende').innerHTML=$('couleursPentes').innerHTML=bande([['30-35°','#F1E70B','#14242f'],['35-40°','#F86F21','#14242f'],['40-45°','#F80000','#000'],['45° et +','#CB87BA','#14242f']]);
+/* Une face raide sans couleur tromperait : la légende dit si le calcul n'est pas fini, ou s'il manque des données */
+let calcul=0;
+const suivrePentes=()=>{calcul=0;majPentes();if(pentesEnCours())calcul=setTimeout(suivrePentes,500)};   // aussi pendant un long glissement, où la carte n'est jamais au repos
+const pentesEnCours=()=>$('pentes').checked&&!map.isSourceLoaded('pentes');
+map.on('sourcedataloading',e=>{if(e.sourceId==='pentes'&&!calcul)calcul=setTimeout(suivrePentes,500)});
+map.on('idle',()=>{if(calcul){clearTimeout(calcul);calcul=0;majPentes()}});
+function majPentes(){
+  const on=$('pentes').checked,loin=map.getZoom()<12,manque=manques.has('pentes')||manques.has('relief'),enCours=pentesEnCours();
+  if(map.getLayoutProperty('pentes','visibility')!==(on?'visible':'none'))map.setLayoutProperty('pentes','visibility',on?'visible':'none');
+  if($('voirPentes'))$('voirPentes').checked=on;
+  $('legende').hidden=!on||loin;$('notePente').hidden=!on;$('dPentes').textContent=on&&loin?'Zoomez pour les voir':'Sans couleur ne veut pas dire sûr';
+  $('notePente').className=loin||manque||enCours?'fort':'';
+  $('notePente').textContent=loin?'Zoomez pour voir les pentes':manque?"Pentes incomplètes à l'écran, nouvel essai en cours.":enCours?'Pentes en cours de calcul…':'Sans couleur ne veut pas dire sûr.';
+  majLegende()}
+const majLegende=()=>{$('legendeCarte').hidden=!$('pentes').checked&&!$('arbres').checked};
 /* Sous les couleurs de pente, le vert les fausserait : les arbres passent en gris clair */
+const couleursArbres=gris=>bande([['3 m','#B0D46E',206],['10 m','#68AA48',178],['20 m','#2C7A3A',156],['30 m et +','#104E2C',140]].map(([t,c,g],i)=>[t,gris?`rgb(${g},${g},${g})`:c,gris||i<2?'#14242f':'#fff']));   // gris : ceux que donne la couche arbresGris
+$('couleursArbres').innerHTML=couleursArbres(false);
 let finesse=512;
-function majArbres(){const on=$('arbres').checked,gris=$('pentes').checked;
+function majArbres(){const on=$('arbres').checked,gris=$('pentes').checked,loin=map.getZoom()<13.5;
   map.setLayoutProperty('arbres','visibility',on&&!gris?'visible':'none');map.setLayoutProperty('arbresGris','visibility',on&&gris?'visible':'none');
   const f=map.getTerrain()?256:512;if(f!==finesse){finesse=f;map.getSource('arbres').setTiles([TUILES_ARBRES(f)])}
   viserNuage();
-  $('legendeArbres').hidden=$('noteArbres').hidden=!on;majStock();legendeArbres(gris);
-  $('noteArbres').textContent=map.getZoom()<13.5?'Zoomez pour afficher les arbres.':`Arbres de 3 m et plus, au moment du relevé LiDAR (2021-2022), en France seulement. ${map.getZoom()<15?'En vue large, des arbres isolés manquent et les hauteurs sont réduites. ':''}${gris?'En gris et à plat, pour ne pas fausser ni cacher les couleurs de pente. ':''}${map.getTerrain()&&!gris?`En 3D, de près, chaque point est une mesure du laser : comptez ${TACTILE?'20 à 35':'35 à 60'} Mo pour une vue nouvelle en forêt. `:''}Une forêt ne protège pas toujours des avalanches.`}
-function legendeArbres(gris){$('legendeArbres').innerHTML=[['3 m','#B0D46E',206],['10 m','#68AA48',178],['20 m','#2C7A3A',156],['30 m et +','#104E2C',140]].map(([t,c,g],i)=>`<span style="background:${gris?`rgb(${g},${g},${g})`:c};color:${gris||i<2?'#14242f':'#fff'}">${t}</span>`).join('')}   // gris : ceux que donne la couche arbresGris
-$('lieu').append(new Option('Choisir un sommet',''),...LIEUX.map(([n],i)=>new Option(n,i)));
-$('lieu').onchange=e=>{const l=LIEUX[e.target.value];if(!l)return;suivie=false;etatPosition();map.flyTo({center:[l[1],l[2]],zoom:13.6,duration:2500,...(map.getPitch()>3?{pitch:62}:{})});if(petit.matches)replier(true)};
-map.on('movestart',e=>{if(e.originalEvent)$('lieu').value=''});
+  $('legendeArbres').hidden=!on||loin;$('noteArbres').hidden=!on;$('legendeArbres').innerHTML=couleursArbres(gris);
+  $('noteArbres').textContent=loin?'Zoomez pour voir les arbres':'Hauteur des arbres';$('noteArbres').className=loin?'fort':'';
+  $('dArbres').textContent=on&&loin?'Zoomez pour les voir':`${TACTILE?'20 à 35':'35 à 60'} Mo par vue nouvelle en 3D`;majLegende()}
 /* Contraste : les tuiles d'ombrage sont recalculées (en 3D, MapLibre ne redessine pas le sol si l'on change seulement une transparence) */
 let tc;$('contraste').oninput=()=>{clearTimeout(tc);tc=setTimeout(()=>{for(const c of ['rochers','ombre'])map.getSource(c==='ombre'?'voile':c).setTiles(tuilesCalcul(c))},180)};
 $('couches').onchange=majFond;$('noms').onchange=majNoms;$('pentes').onchange=()=>{majPentes();majArbres();majPistes()};$('arbres').onchange=majArbres;
-const petit=matchMedia('(max-width:700px),(max-height:500px)');
-const bas=()=>document.body.style.setProperty('--bas',$('panneau').offsetHeight+'px');
-const replier=f=>{$('avalanche').open=false;$('panneau').classList.toggle('ferme',f);$('replier').textContent=f?'Réglages':'Réduire';$('replier').setAttribute('aria-expanded',!f);bas()};
-$('replier').onclick=()=>replier(!$('panneau').classList.contains('ferme'));
-new ResizeObserver(bas).observe($('panneau'));
-replier(petit.matches);petit.onchange=()=>replier(petit.matches);
-const resume=()=>{const l=document.querySelector('.couche:has(:checked)');$('resume').textContent=l.querySelector('b').textContent+' : '+l.querySelector('small').textContent};
-new MutationObserver(resume).observe($('couches'),{childList:true,characterData:true,subtree:true});$('couches').addEventListener('change',resume);resume();
-majTexte();
+majBarre();
 
 map.once('style.load',()=>{   // sans attendre les tuiles : une seule tuile figée bloquerait tout
   for(const s of ['photo','ombre'])map.setSourceTileLodParams(6,3,s);   // lointain plus net ; jamais sur « relief »
