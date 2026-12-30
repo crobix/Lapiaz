@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nom">Relief hiver</string>
+    <string name="relancee">La carte s\'est arrêtée. Elle a été relancée au même endroit.</string>
+    <string name="arrets_repetes">La carte s\'arrête sans cesse. Rouvrez l\'application : elle repartira de la vue de départ.</string>
+    <string name="moteur_ancien">Mettez à jour « Android System WebView » dans le Play Store pour afficher la carte.</string>
+    <string name="maj_prete">Version %1$s prête. Elle s\'installera quand vous quitterez la carte.</string>
+    <string name="maj_faite">Application mise à jour : version %1$s.</string>
+    <string name="maj_titre">Version %1$s disponible</string>
+    <string name="maj_autoriser">Autorisez une fois Relief hiver à installer des applications. Ses mises à jour se feront ensuite toutes seules, quand vous la quittez.</string>
+    <string name="maj_demander">L\'installation prend quelques secondes et ferme l\'application. Google Play Protect peut proposer d\'analyser cette version d\'abord.</string>
+    <string name="maj_echec">Android a refusé cette mise à jour. Le détail est sur la page des versions.</string>
+    <string name="maj_ouvrir_reglage">Autoriser</string>
+    <string name="maj_installer">Installer</string>
+    <string name="maj_ouvrir_page">Ouvrir la page</string>
+    <string name="maj_plus_tard">Plus tard</string>
+    <string name="maj_place">Installation impossible. Vérifiez la place libre sur le téléphone.</string>
+</resources>
