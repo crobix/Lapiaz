@@ -309,9 +309,10 @@ async function chacunSonTour(f,signal){
   try{return await f()}finally{setTimeout(rendre,Math.max(0,280-Date.now()+t))}}
 async function hauteurs(z,x,y,NA,signal){
   const T=20037508.342789244,t=2*T/2**z,w=x*t-T,n=T-y*t,W=N+2*M,res=metres(z,y),pas=Math.max(1,Math.min(M>>1,Math.round(3/res)));
-  const[h,alt,...sols]=await Promise.all([
+  const alt=await altitudes(z,x,y,signal);let bas=Infinity;for(const a of alt)if(a<bas)bas=a;
+  if(bas>2800)return new Float32Array(NA*NA);   // trop haut pour un arbre de 3 m : rien à demander à l'IGN
+  const[h,...sols]=await Promise.all([
     chacunSonTour(()=>prendre(`https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&STYLES=&CRS=EPSG:3857&BBOX=${[w,n-t,w+t,n]}&WIDTH=${NA}&HEIGHT=${NA}&FORMAT=image/x-bil;bits=32`,signal,15000,3),signal).then(b=>b.arrayBuffer()).then(b=>{if(b.byteLength!==NA*NA*4)throw new Error('Hauteurs illisibles');return new Float32Array(b)}),
-    altitudes(z,x,y,signal),
     ...EDITIONS.map(an=>cosia(an,z,x,y,signal,NA).catch(e=>{if(e.status===404)return null;throw e}))]);
   const bois=new Float32Array(NA*NA),proche=(d,o,L)=>d&&d[o+3]>100&&L.some(c=>Math.abs(d[o]-c[0])+Math.abs(d[o+1]-c[1])+Math.abs(d[o+2]-c[2])<30);
   const R=NA>256?2:1,BATI=EXCLU.slice(0,1),bordToit=(u,v)=>{for(let j=Math.max(0,v-R);j<=Math.min(NA-1,v+R);j++)for(let i=Math.max(0,u-R);i<=Math.min(NA-1,u+R);i++)if(sols.some(d=>proche(d,4*(j*NA+i),BATI)))return true;return false};
@@ -439,15 +440,24 @@ function presDuBois(h){   // cases à 4 pas au plus d'un arbre retenu par boisDe
   for(let v=0;v<256;v++)for(let u=0;u<256;u++)if(h[v*256+u])a.fill(1,v*256+Math.max(0,u-4),v*256+Math.min(255,u+4)+1);
   for(let v=0;v<256;v++)for(let j=Math.max(0,v-4);j<=Math.min(255,v+4);j++)for(let u=0;u<256;u++)m[v*256+u]|=a[j*256+u];
   autour.set(h,m);return m}
-async function bloc(o,{u,de,l,taille,ech,dec,cote,coin,aff},signal){
-  const d=new DataView(o.buffer,o.byteOffset,o.byteLength),nbC=taille===30?9:taille===36?10:11,utile=taille+4+4*nbC+[0,1,2].reduce((s,k)=>s+d.getUint32(taille+4+4*k,true),0);
-  if(utile>o.length){const q=await tranche(u,de+o.length,de+l,signal),t=new Uint8Array(o.length+q.length);t.set(o);t.set(q,o.length);o=t}
-  /* sol et hauteur des arbres autour du bloc, en tuiles de niveau 15 ou 16 */
+/* Sol et hauteur des arbres autour d'un bloc, en tuiles de niveau 15 ou 16 */
+async function autourDe({cote,aff},signal){
   const z=cote>400?15:16,n=2**z,[ax,bx,cx,ay,by,cy]=aff,mx=(x,y)=>ax+bx*x+cx*y,my=(x,y)=>ay+by*x+cy*y,X=[mx(0,0),mx(cote,0),mx(0,cote),mx(cote,cote)],Y=[my(0,0),my(cote,0),my(0,cote),my(cote,cote)];
-  const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),T=new Map(),att=[];let manque=false;   // sans les hauteurs, le bloc est affiché mais pas gardé
+  const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),T=new Map(),att=[];let manque=false;
   for(let ty=Math.floor(y0*n);ty<=Math.floor(y1*n);ty++)for(let tx=Math.floor(x0*n);tx<=Math.floor(x1*n);tx++)
     att.push(Promise.all([solDe(z,tx,ty),boisDe(z,tx,ty,256,signal).catch(e=>{if(signal.aborted)throw e;manque=true;return null})]).then(v=>T.set(tx+ty*n,v)));
   await Promise.all(att);if(signal.aborted)throw new DOMException('stop','AbortError');
+  return{z,n,mx,my,x0,x1,y0,y1,T,manque}}
+/* Avant de lire un bloc chez l'IGN : contient-il des arbres ? En haute montagne, presque jamais. Sinon il est rendu vide, bon à garder */
+async function sonde({cote,coin,aff},signal){
+  const{n,x0,x1,y0,y1,T,manque}=await autourDe({cote,aff},signal);if(manque)throw new Error('Hauteurs des arbres manquantes');
+  for(const[k,[,h]]of T){const ty=Math.floor(k/n),tx=k-ty*n,m=presDuBois(h),borne=v=>Math.max(0,Math.min(255,Math.floor(v*256)));
+    for(let v=borne(y0*n-ty);v<=borne(y1*n-ty);v++)for(let u=borne(x0*n-tx);u<=borne(x1*n-tx);u++)if(m[v*256+u])return{arbres:true}}
+  return{q:new ArrayBuffer(0),z:await plier(new ArrayBuffer(0),0).catch(()=>null),nb:0,x0,y0,dx:x1-x0,dy:y1-y0,z0:coin[2],dz:cote}}
+async function bloc(o,{u,de,l,taille,ech,dec,cote,coin,aff},signal){
+  const d=new DataView(o.buffer,o.byteOffset,o.byteLength),nbC=taille===30?9:taille===36?10:11,utile=taille+4+4*nbC+[0,1,2].reduce((s,k)=>s+d.getUint32(taille+4+4*k,true),0);
+  if(utile>o.length){const q=await tranche(u,de+o.length,de+l,signal),t=new Uint8Array(o.length+q.length);t.set(o);t.set(q,o.length);o=t}
+  const{z,n,mx,my,x0,x1,y0,y1,T,manque}=await autourDe({cote,aff},signal);   // sans les hauteurs, le bloc est affiché mais pas gardé
   const fin=65535&~((1<<Math.max(0,Math.round(Math.log2(1000/cote))))-1);   // arrondi à 1,5 cm, bien assez : le laser est juste à 10 cm près
   let nb=0,q=new Uint16Array(4*d.getUint32(taille,true)),b=new Uint8Array(q.buffer);const W=N+2*M;
   lireBloc(o,taille,(x,y,h,c)=>{
@@ -465,6 +475,7 @@ onmessage=async({data:m})=>{
   try{
     const{z,x,y,type,force}=m,res=metres(z,y);
     if(type==='nuage'){const im=await nuage(m,ac.signal);return postMessage({id:m.id,im},im.flatMap(v=>v.z?[v.q,v.z]:[v.q]))}
+    if(type==='sonde')return postMessage({id:m.id,im:await sonde(m,ac.signal)});
     if(type==='deplier'){const im=await deplier(m);return postMessage({id:m.id,im},[im.q])}
     if(type.startsWith('arbres')){const im=await arbres(z,x,y,+type.slice(6),ac.signal);return postMessage({id:m.id,im},[im])}
     const fin=type==='pentes'&&z<14;
@@ -1066,14 +1077,14 @@ const L93={n:.725607765053267,C:11754255.426096,X:700000,Y:12655612.049876,e:.08
 const versL93=(lng,lat)=>{const f=Math.sin(lat*Math.PI/180),R=L93.C*Math.exp(-L93.n*(Math.atanh(f)-L93.e*Math.atanh(L93.e*f))),g=L93.n*(lng-3)*Math.PI/180;return[L93.X+R*Math.sin(g),L93.Y-R*Math.cos(g)]};
 const deL93=(x,y)=>{const R=Math.hypot(x-L93.X,L93.Y-y),L=-Math.log(R/L93.C)/L93.n;let f=Math.tanh(L);for(let i=0;i<6;i++)f=Math.tanh(L+L93.e*Math.atanh(L93.e*f));   // en coordonnées Mercator de 0 à 1
   return[(3+Math.atan2(x-L93.X,L93.Y-y)/L93.n*180/Math.PI+180)/360,.5-Math.atanh(f)/(2*Math.PI)]};
-const dalles=new Map(),blocs=new Map(),revues=new Set();   // dalles de 1 km ; blocs en route ou prêts ; dalles dont l'adresse a été redemandée
+const dalles=new Map(),blocs=new Map(),boises=new Set(),revues=new Set();   // dalles de 1 km ; blocs en route ou prêts ; blocs où il y a des arbres ; dalles dont l'adresse a été redemandée
 let voulus=[],vueNuage=null,prochain=0,minuteur=0,rythme=180,refus429=0,quandChoisi=0,viseePrevue=0,viseeFaite=[];
 const creneau=()=>{const t=Math.max(Date.now(),prochain);prochain=t+rythme;return pause(t-Date.now())};
 /* L'IGN limite les lectures et compte aussi celles qu'il refuse : après un refus, tout s'arrête quelques secondes, puis repart moins vite */
 const refuse=()=>{if(Date.now()<prochain-1000)return;refus429++;rythme=Math.min(400,rythme+60);prochain=Date.now()+Math.min(12e3,3000*refus429)};
 /* Arbres déjà vus : gardés sur l'appareil, 500 Mo au plus, les moins récemment vus effacés d'abord. Sans ce stockage, tout marche comme avant */
 const STOCK_MAX=5e8,JOUR=864e5,stock=new Map();   // clé : édition du fichier et bloc ; valeur : poids et date
-let base=null,poidsStock=0,lectures=0,pleins=0;
+let base=null,poidsStock=0,lectures=0,sondes=0,pleins=0;
 const attendre=r=>new Promise((ok,ko)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
 const ecrire=(M,f)=>new Promise((ok,ko)=>{const t=base.transaction(M,'readwrite');t.oncomplete=ok;t.onabort=()=>ko(t.error);f(...M.map(m=>t.objectStore(m)))});
 const stockPret=(async()=>{try{
@@ -1106,6 +1117,16 @@ async function relire(v){   // un bloc déjà gardé : ni réseau, ni attente
     if(f&&Date.now()-f.vu>JOUR){f.vu=Date.now();ecrire(['fiches'],Q=>Q.put(f,v.s)).catch(()=>{})}}
   catch(e){if(!ac.signal.aborted){console.warn(e?.message);poidsStock-=stock.get(v.s)?.poids||0;stock.delete(v.s);if(blocs.get(v.cle)?.ac===ac)blocs.delete(v.cle)}}   // illisible : on le relira chez l'IGN
   finally{lectures--;lancer()}}
+const geometrie=(D,b)=>{const cote=2*D.demi/2**b.niv,coin=[b.x,b.y,b.z].map((q,i)=>D.coin[i]+q*cote),o=deL93(coin[0],coin[1]),e=deL93(coin[0]+cote,coin[1]),f=deL93(coin[0],coin[1]+cote);
+  return{cote,coin,aff:[o[0],(e[0]-o[0])/cote,(f[0]-o[0])/cote,o[1],(e[1]-o[1])/cote,(f[1]-o[1])/cote]}};
+const pourQui=({coin})=>Math.floor(coin[0]/250)+2*Math.floor(coin[1]/250);   // blocs voisins au même ouvrier : il a déjà leurs hauteurs
+async function sonder(v){
+  sondes++;const ac=new AbortController(),g=geometrie(v.D,v.b);blocs.set(v.cle,{ac,cles:[v.cle],nb:0,local:true});
+  try{const{data:{arbres,q,z,nb,...ou}}=await confier({type:'sonde',...g},ac,pourQui(g)),a=blocs.get(v.cle);
+    if(arbres){boises.add(v.s);if(a?.ac===ac)blocs.delete(v.cle)}
+    else{if(z)garder([[v.s,{z,nb,ou}]]);if(a?.ac===ac){Object.assign(a,ou,{q,nb,pret:true});map.triggerRepaint()}}}
+  catch(e){if(!ac.signal.aborted){console.warn(e?.message);blocs.set(v.cle,{ac,cles:[v.cle],nb:0,echec:Date.now()});reessayer('nuage')}}
+  finally{sondes--;lancer()}}
 async function octets(u,a,b,essai=1){await creneau();const r=await fetch(`${u}?b=${a}-${b}`,{headers:{Range:`bytes=${a}-${b-1}`},signal:AbortSignal.timeout(15000)});if(r.status===429&&essai<4){refuse();return octets(u,a,b,essai+1)}if(r.status!==206){r.body?.cancel().catch(()=>{});throw Object.assign(new Error('Nuage HTTP '+r.status),{status:r.status})}return new DataView(await r.arrayBuffer())}
 async function ouvrirDalles(noms){   // adresses des fichiers, puis arbre des blocs de chacun
   for(const n of noms)dalles.set(n,{etat:'attente'});
@@ -1159,18 +1180,18 @@ function viserNuage(){
 const redessiner=()=>map.triggerRepaint();   // toujours : c'est le repos de la carte, ensuite, qui retire les messages
 function lancer(){
   if(base)for(const v of voulus){if(lectures>=8)break;if(!blocs.has(v.cle)&&stock.has(v.s))relire(v)}
+  for(const v of voulus){if(sondes>=24)break;if(!blocs.has(v.cle)&&!stock.has(v.s)&&!boises.has(v.s))sonder(v)}
   if(minuteur)return;let actifs=0;for(const b of blocs.values())if(!b.vbo&&!b.pret&&!b.echec&&!b.local)actifs++;
   if(nuageEnRoute())$('charge').classList.add('on');else redessiner();
-  const v=actifs<24&&voulus.find(v=>!blocs.has(v.cle)&&!stock.has(v.s));if(!v)return;
+  const v=actifs<24&&voulus.find(v=>!blocs.has(v.cle)&&boises.has(v.s)&&!stock.has(v.s));if(!v)return;
   const reste=prochain-Date.now();if(reste>0){minuteur=setTimeout(()=>{minuteur=0;lancer()},reste);return}
   prochain=Date.now()+rythme;
   /* on joint à ce bloc ses voisins de fichier attendus eux aussi, jusqu'à 1 Mo */
-  const{D}=v,V=voulus.filter(w=>w.D===D&&!blocs.has(w.cle)&&!stock.has(w.s)).sort((a,b)=>a.b.de-b.b.de);let i=V.indexOf(v),j=i;const poids=(i,j)=>V[j].b.de+V[j].b.l-V[i].b.de,trou=k=>V[k+1].b.de-V[k].b.de-V[k].b.l;
+  const{D}=v,V=voulus.filter(w=>w.D===D&&!blocs.has(w.cle)&&boises.has(w.s)&&!stock.has(w.s)).sort((a,b)=>a.b.de-b.b.de);let i=V.indexOf(v),j=i;const poids=(i,j)=>V[j].b.de+V[j].b.l-V[i].b.de,trou=k=>V[k+1].b.de-V[k].b.de-V[k].b.l;
   for(let suite=true;suite;){suite=false;if(j+1<V.length&&trou(j)<6e4&&poids(i,j+1)<1e6){j++;suite=true}if(i>0&&trou(i-1)<6e4&&poids(i-1,j)<1e6){i--;suite=true}}
   const L=V.slice(i,j+1),ac=new AbortController(),cles=L.map(w=>w.cle);for(const c of cles)blocs.set(c,{ac,cles,nb:0});
-  const lot=L.map(({b})=>{const cote=2*D.demi/2**b.niv,coin=[b.x,b.y,b.z].map((q,i)=>D.coin[i]+q*cote),o=deL93(coin[0],coin[1]),e=deL93(coin[0]+cote,coin[1]),f=deL93(coin[0],coin[1]+cote);
-    return{de:b.de,l:b.l,cote,coin,aff:[o[0],(e[0]-o[0])/cote,(f[0]-o[0])/cote,o[1],(e[1]-o[1])/cote,(f[1]-o[1])/cote]}});
-  confier({type:'nuage',u:D.u,taille:D.taille,ech:D.ech,dec:D.dec,lot},ac,Math.floor(lot[0].coin[0]/250)+2*Math.floor(lot[0].coin[1]/250))
+  const lot=L.map(({b})=>({de:b.de,l:b.l,...geometrie(D,b)}));
+  confier({type:'nuage',u:D.u,taille:D.taille,ech:D.ech,dec:D.dec,lot},ac,pourQui(lot[0]))
     .then(({data})=>{refus429=0;garder(data.flatMap(({z,nb,q,manque,...ou},i)=>z?[[L[i].s,{z,nb,ou}]]:[]));
         data.forEach(({z,...q},i)=>{const a=blocs.get(cles[i]);if(a?.ac===ac)Object.assign(a,q,{pret:true})});map.triggerRepaint()},
       e=>{if(ac.signal.aborted)return;const trop=e.status===429;if(trop)refuse();else console.warn(e.message);
@@ -1239,7 +1260,7 @@ function majArbres(){const on=$('arbres').checked,gris=$('pentes').checked;
   const f=map.getTerrain()?256:512;if(f!==finesse){finesse=f;map.getSource('arbres').setTiles([TUILES_ARBRES(f)])}
   viserNuage();
   $('legendeArbres').hidden=$('noteArbres').hidden=!on;majStock();legendeArbres(gris);
-  $('noteArbres').textContent=map.getZoom()<13.5?'Zoomez pour afficher les arbres.':`Arbres de 3 m et plus, au moment du relevé LiDAR (2021-2022), en France seulement. ${map.getZoom()<15?'En vue large, des arbres isolés manquent et les hauteurs sont réduites. ':''}${gris?'En gris et à plat, pour ne pas fausser ni cacher les couleurs de pente. ':''}${map.getTerrain()&&!gris?`En 3D, de près, chaque point est une mesure du laser : comptez ${TACTILE?'20 à 35':'35 à 60'} Mo pour une vue nouvelle. `:''}Une forêt ne protège pas toujours des avalanches.`}
+  $('noteArbres').textContent=map.getZoom()<13.5?'Zoomez pour afficher les arbres.':`Arbres de 3 m et plus, au moment du relevé LiDAR (2021-2022), en France seulement. ${map.getZoom()<15?'En vue large, des arbres isolés manquent et les hauteurs sont réduites. ':''}${gris?'En gris et à plat, pour ne pas fausser ni cacher les couleurs de pente. ':''}${map.getTerrain()&&!gris?`En 3D, de près, chaque point est une mesure du laser : comptez ${TACTILE?'20 à 35':'35 à 60'} Mo pour une vue nouvelle en forêt. `:''}Une forêt ne protège pas toujours des avalanches.`}
 function legendeArbres(gris){$('legendeArbres').innerHTML=[['3 m','#B0D46E',206],['10 m','#68AA48',178],['20 m','#2C7A3A',156],['30 m et +','#104E2C',140]].map(([t,c,g],i)=>`<span style="background:${gris?`rgb(${g},${g},${g})`:c};color:${gris||i<2?'#14242f':'#fff'}">${t}</span>`).join('')}   // gris : ceux que donne la couche arbresGris
 $('lieu').append(new Option('Choisir un sommet',''),...LIEUX.map(([n],i)=>new Option(n,i)));
 $('lieu').onchange=e=>{const l=LIEUX[e.target.value];if(!l)return;suivie=false;etatPosition();map.flyTo({center:[l[1],l[2]],zoom:13.6,duration:2500,...(map.getPitch()>3?{pitch:62}:{})});if(petit.matches)replier(true)};
