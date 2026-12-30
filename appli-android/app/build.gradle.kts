@@ -2,10 +2,18 @@ import java.util.Properties
 
 plugins { id("com.android.application") }
 
-/** Clé qui signe les versions publiées. Elle reste sur l'ordinateur, hors du dépôt : sans elle, plus aucune mise à jour possible. */
+/** Clé qui signe les versions publiées depuis cet ordinateur. Jamais dans le dépôt. GitHub signe de son côté : voir .github/workflows/publier.yml */
 val signature = Properties().apply {
     val fichier = File(System.getenv("HOME") ?: "", ".config/relief-hiver/signature.properties")
     if (fichier.exists()) fichier.inputStream().use { load(it) }
+}
+
+/** Donnée par l'étiquette git au moment de publier : v0.7 devient -PversionAppli=0.7. */
+val versionAppli = providers.gradleProperty("versionAppli").getOrElse("0.0.1")
+/** Android compare ce code, déduit de la version : 0.7 donne 700, 1.2.3 donne 10203. */
+val codeAppli = (versionAppli.split(".").map { it.toInt() } + 0).let {
+    require(it.size in 3..4 && it.drop(1).all { n -> n < 100 }) { "Version attendue : 0.7 ou 0.7.1" }
+    it[0] * 10_000 + it[1] * 100 + it[2]
 }
 
 android {
@@ -15,8 +23,8 @@ android {
         applicationId = "app.reliefhiver"
         minSdk = 29
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6"
+        versionCode = codeAppli
+        versionName = versionAppli
     }
     signingConfigs {
         if (!signature.isEmpty) create("publication") {
@@ -36,7 +44,6 @@ android {
             applicationIdSuffix = ".essai"
             versionNameSuffix = "-essai"
             buildConfigField("String", "VERSIONS", "\"${providers.gradleProperty("versions").getOrElse("")}\"")
-            providers.gradleProperty("code").orNull?.let { defaultConfig.versionCode = it.toInt() }
         }
     }
     compileOptions {

@@ -32,7 +32,8 @@ Téléchargez le dépôt et ouvrez `index.html`.
 | `pistes.js`, `maj-pistes.py` | pistes et remontées, et le script qui les met à jour |
 | `rando.js`, `maj-rando.py` | itinéraires de ski de randonnée, et le script qui les met à jour |
 | `appli-android/` | l'application Android, en Kotlin |
-| `publier.sh` | publie une nouvelle version |
+| `.github/workflows/publier.yml` | publie une nouvelle version quand une étiquette est poussée |
+| `publier.sh` | publie depuis l'ordinateur, en secours |
 
 Il faut un JDK 21 ou plus récent (`JAVA_HOME`) et le SDK Android (`ANDROID_HOME`).
 
@@ -42,13 +43,16 @@ Version d'essai, qui s'installe à côté de la vraie :
 (cd appli-android && ./gradlew assembleDebug)
 ```
 
-Nouvelle version pour tous les téléphones :
+Nouvelle version pour tous les téléphones, une fois les changements enregistrés avec `git commit` :
 
 ```sh
-./publier.sh 0.7 "Ce qui a changé"
+git tag v0.7 -m "Ce qui a changé"
+git push --atomic origin main v0.7
 ```
 
-La clé qui signe l'application reste dans `~/.config/relief-hiver/`, hors du dépôt. Sans elle, plus aucune mise à jour n'est possible : gardez-en une copie.
+GitHub construit l'application, attend l'accord du propriétaire, puis la signe et la publie. Le numéro vient de l'étiquette : rien d'autre à modifier.
+
+La clé qui signe l'application est dans les secrets de l'environnement `publication`, qu'on ne peut pas relire, et sur l'ordinateur du propriétaire, dans `~/.config/relief-hiver/`. Sans elle, plus aucune mise à jour n'est possible : gardez-en une copie. `publier.sh` publie depuis cet ordinateur si GitHub ne peut pas le faire.
 
 ## Sources
 
