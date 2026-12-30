@@ -26,8 +26,6 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-    outputs:
-      deja: ${{ steps.deja.outputs.deja }}
     steps:
       - name: Vérifier le nom de l'étiquette
         run: |
@@ -46,16 +44,10 @@ jobs:
           path: appli-android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Déjà publiée par publier.sh ?
-        id: deja
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$ETIQUETTE" > /dev/null 2>&1; then echo "deja=oui" >> "$GITHUB_OUTPUT"; fi
 
   publier:
     needs: construire
-    if: github.event_name == 'push' && needs.construire.outputs.deja != 'oui'
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: publication # accord du propriétaire, et seul endroit où la clé est lisible

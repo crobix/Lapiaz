@@ -33,7 +33,6 @@ Téléchargez le dépôt et ouvrez `index.html`.
 | `rando.js`, `maj-rando.py` | itinéraires de ski de randonnée, et le script qui les met à jour |
 | `appli-android/` | l'application Android, en Kotlin |
 | `.github/workflows/publier.yml` | publie une nouvelle version quand une étiquette est poussée |
-| `publier.sh` | publie depuis l'ordinateur, en secours |
 
 Il faut un JDK 21 ou plus récent (`JAVA_HOME`) et le SDK Android (`ANDROID_HOME`).
 
@@ -52,7 +51,7 @@ git push --atomic origin main v0.7
 
 GitHub construit l'application, attend l'accord du propriétaire, puis la signe et la publie. Le numéro vient de l'étiquette : rien d'autre à modifier.
 
-La clé qui signe l'application est dans les secrets de l'environnement `publication`, qu'on ne peut pas relire, et sur l'ordinateur du propriétaire, dans `~/.config/relief-hiver/`. Sans elle, plus aucune mise à jour n'est possible : gardez-en une copie. `publier.sh` publie depuis cet ordinateur si GitHub ne peut pas le faire.
+La clé qui signe l'application est dans les secrets de l'environnement `publication`, qu'on ne peut pas relire, et sur l'ordinateur du propriétaire, dans `~/.config/relief-hiver/`. Sans elle, plus aucune mise à jour n'est possible : gardez-en une copie.
 
 ## Sources
 

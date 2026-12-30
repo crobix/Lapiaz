@@ -1,12 +1,4 @@
-import java.util.Properties
-
 plugins { id("com.android.application") }
-
-/** Clé qui signe les versions publiées depuis cet ordinateur. Jamais dans le dépôt. GitHub signe de son côté : voir .github/workflows/publier.yml */
-val signature = Properties().apply {
-    val fichier = File(System.getenv("HOME") ?: "", ".config/relief-hiver/signature.properties")
-    if (fichier.exists()) fichier.inputStream().use { load(it) }
-}
 
 /** Donnée par l'étiquette git au moment de publier : v0.7 devient -PversionAppli=0.7. */
 val versionAppli = providers.gradleProperty("versionAppli").getOrElse("0.0.1")
@@ -26,17 +18,9 @@ android {
         versionCode = codeAppli
         versionName = versionAppli
     }
-    signingConfigs {
-        if (!signature.isEmpty) create("publication") {
-            storeFile = file(signature.getProperty("fichier"))
-            storePassword = signature.getProperty("motDePasse")
-            keyAlias = signature.getProperty("nom")
-            keyPassword = signature.getProperty("motDePasse")
-        }
-    }
     buildTypes {
+        // Signée ensuite par GitHub : voir .github/workflows/publier.yml
         release {
-            signingConfig = signingConfigs.findByName("publication")
             buildConfigField("String", "VERSIONS", "\"https://github.com/${providers.gradleProperty("depot").get()}/releases\"")
         }
         // Version d'essai : s'installe à côté de la vraie. Mise à jour coupée, sauf avec -Pversions=http://127.0.0.1:8123 pour l'essayer
