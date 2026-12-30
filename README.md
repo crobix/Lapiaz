@@ -1,8 +1,10 @@
-# Relief hiver
+# Lapiaz
 
 Carte des Alpes françaises en hiver, en 2D et en 3D, pour repérer le relief et les rochers avant une sortie à ski de randonnée.
 
-Neige vue par satellite, pentes, pistes et remontées, itinéraires de ski de randonnée, bulletin d'avalanche, position, direction et altitude.
+Neige vue par satellite, pentes, arbres, pistes et remontées, itinéraires de ski de randonnée, bulletin d'avalanche, position, direction et altitude.
+
+Un lapiaz est une dalle de calcaire creusée de fissures, que la neige cache en hiver. L'application s'appelait « Relief hiver » jusqu'à la version 0.6 : le fichier `relief-hiver.apk` et l'identifiant `app.reliefhiver` gardent l'ancien nom, dont dépendent les mises à jour.
 
 **Cette carte ne remplace ni le bulletin d'avalanche complet, ni vos observations sur le terrain, ni l'équipement de sécurité.**
 
@@ -55,11 +57,12 @@ La clé qui signe l'application est dans les secrets de l'environnement `publica
 
 ## Sources
 
-- Fonds, noms et bâtiments, LiDAR HD : © IGN, [Géoplateforme](https://geoservices.ign.fr), Licence Ouverte 2.0
+- Fonds, noms et bâtiments, LiDAR HD (relief, hauteur des arbres et nuage de points), occupation du sol CoSIA : © IGN, [Géoplateforme](https://geoservices.ign.fr), Licence Ouverte 2.0
 - Relief : [Mapterhorn](https://mapterhorn.com)
 - Images satellite : données Copernicus Sentinel-2 modifiées, liste des passages par [Earth Search](https://element84.com/earth-search/), images calculées par [TiTiler](https://titiler.xyz)
 - Pistes et remontées : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) (`pistes.js` est sous cette licence)
 - Itinéraires de ski de randonnée : Fondation Petzl et Skitourenguru, diffusés par l'IGN ; contours des massifs : Météo-France, édition 2026 ; Licence Ouverte 2.0 (`rando.js`)
 - Bulletin d'avalanche : Météo-France
 - Carte : [MapLibre GL JS](https://maplibre.org) (BSD-3, `appli-android/carte/maplibre-LICENSE.txt`)
+- Lecture du nuage de points : décodeur écrit d'après [laz-perf](https://github.com/hobuinc/laz-perf), de Martin Isenburg et Hobu Inc. (Apache 2.0, `appli-android/carte/laz-perf-LICENSE.txt`)
 - Police : Barlow (OFL, `appli-android/carte/police/OFL.txt`)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Relief hivernal des Alpes françaises</title>
+<title>Lapiaz, relief hivernal des Alpes françaises</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
@@ -45,12 +45,12 @@ select{width:100%;min-height:44px;padding:0 8px;border:1px solid #8fa1ad;border-
 
 .plus{border-top:1px solid var(--trait);padding-top:4px}
 .plus .coche{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
-#legende{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 6px;font-size:14px;font-weight:600;text-align:center}
-#legende span{padding:3px 0}
-#notePente{margin:0 0 8px;font-size:14px;color:var(--doux);line-height:1.3}
+.legende{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 6px;font-size:14px;font-weight:600;text-align:center}
+.legende span{padding:3px 0}
 #cles{display:flex;gap:8px;margin:0 0 6px;font-size:14px;font-weight:600;text-align:center;line-height:1.3}
 #cles span{flex:1 1 auto}
 #notePistes,.note{margin:0 0 8px;font-size:14px;color:var(--doux);line-height:1.3}
+#stock button{min-height:44px;padding:0 8px;margin:-10px 0;border:0;background:none;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .duo{display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 22px}
 .maplibregl-popup-content{padding:10px 32px 10px 12px;border-radius:8px;font:500 15px/1.35 Barlow,"Segoe UI",system-ui,sans-serif;color:var(--encre)}
 .maplibregl-popup-content p{margin:0}
@@ -143,7 +143,7 @@ body::before{content:'';position:absolute;z-index:1;top:0;left:0;right:0;height:
 
 <section id="panneau" aria-label="Réglages de la carte">
   <div class="tete">
-    <h1>Alpes françaises en hiver</h1>
+    <h1>Lapiaz</h1>
     <p id="resume"></p>
     <button id="replier" type="button" aria-expanded="true" aria-controls="repli">Réduire</button>
   </div>
@@ -151,7 +151,7 @@ body::before{content:'';position:absolute;z-index:1;top:0;left:0;right:0;height:
     <button type="button" id="v2" aria-pressed="false">2D</button>
     <button type="button" id="v3" aria-pressed="true">3D</button>
   </div>
-  <p id="trous" role="status" hidden>Données manquantes : relief, rochers ou pentes incomplets à l'écran. Nouvel essai en cours.</p>
+  <p id="trous" role="status" hidden>Données manquantes : relief, rochers, pentes ou arbres incomplets à l'écran. Nouvel essai en cours.</p>
   <details id="avalanche" class="vide">
     <summary><span id="risque" aria-hidden="true">–</span><span><b id="titreRisque">Bulletin d'avalanche</b><small id="noteRisque">Chargement…</small></span></summary>
     <div id="bulletin"></div>
@@ -181,16 +181,20 @@ body::before{content:'';position:absolute;z-index:1;top:0;left:0;right:0;height:
       <div class="duo">
         <label class="coche"><input type="checkbox" id="pentes">Pentes à partir de 30°</label>
         <label class="coche"><input type="checkbox" id="noms" checked>Noms</label>
+        <label class="coche"><input type="checkbox" id="arbres">Arbres</label>
       </div>
-      <div id="legende" hidden></div>
-      <p id="notePente" hidden></p>
+      <div id="legende" class="legende" hidden></div>
+      <p id="notePente" class="note" hidden></p>
+      <div id="legendeArbres" class="legende" hidden></div>
+      <p id="noteArbres" class="note" hidden></p>
+      <p id="stock" class="note" hidden>Arbres gardés sur cet appareil : <span></span>. <button type="button">Effacer</button></p>
       <label class="champ">Aller à <select id="lieu"></select></label>
     </div>
     <p class="prudence">Un itinéraire tracé n'est pas un itinéraire sûr : lisez le bulletin d'avalanche en entier et observez sur place.</p>
   </div>
 </section>
 
-<!-- Calculs lourds (rochers, pentes) hors du fil principal. Source : tuiles d'altitude LiDAR HD. -->
+<!-- Calculs lourds (rochers, pentes, arbres) hors du fil principal. Source : tuiles d'altitude LiDAR HD. -->
 <script id="ouvrier" type="text/plain">
 AbortSignal.any??=l=>{const c=new AbortController();for(const s of l){if(s.aborted){c.abort(s.reason);break}s.addEventListener('abort',()=>c.abort(s.reason),{once:true})}return c.signal};   // navigateurs plus anciens
 const N=512,M=16,D=180/Math.PI,encours=new Map();
@@ -201,7 +205,7 @@ async function prendre(url,signal,ms,essais){
     try{const r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(ms)])});
       if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
       return await r.blob()}
-    catch(e){if(signal.aborted||e.status===404||i>=essais)throw e;await new Promise(r=>setTimeout(r,400*i))}
+    catch(e){const trop=e.status===429;if(signal.aborted||e.status===404||i>=essais+(trop?3:0))throw e;await new Promise(r=>setTimeout(r,(trop?1100:400)*i))}
   }}
 async function pixels(blob,n){
   const im=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
@@ -228,12 +232,15 @@ function lisser(z,W,rad,passes){
   return A}
 const metres=(z,y)=>156543.03392804097*Math.cos(Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/2**z))))/2**z*256/N;
 
-/* Glaciers et neiges permanentes (CoSIA, IGN) : évite de dessiner les crevasses comme des rochers */
+/* Occupation du sol (CoSIA, IGN). Deux éditions : la récente ne couvre pas encore tous les massifs */
+const EDITIONS=['2024-2026','2021-2023'];
+const cosia=async(an,z,x,y,signal,n)=>pixels(await prendre(`https://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=IGNF_COSIA_${an}&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`,signal,5000,2),n);
+/* Glaciers et neiges permanentes : évite de dessiner les crevasses comme des rochers */
 async function glacier(z,x,y,signal){
   if(z<6)return null;
   const m=new Uint8Array(N*N);let plein=0;   // les deux éditions réunies : la plus récente classe la glace nue d'été en sol nu
-  await Promise.all(['2024-2026','2021-2023'].map(async an=>{try{
-    const d=await pixels(await prendre(`https://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=IGNF_COSIA_${an}&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}`,signal,5000,2),N);
+  await Promise.all(EDITIONS.map(async an=>{try{
+    const d=await cosia(an,z,x,y,signal,N);
     for(let i=0,j=0;i<d.length;i+=4,j++)if(d[i+3]>100){plein++;if(Math.abs(d[i]-233)+Math.abs(d[i+1]-239)+Math.abs(d[i+2]-254)<30)m[j]=1}}
   catch(e){if(signal.aborted)throw e}}));
   return plein?m:null}
@@ -289,11 +296,177 @@ async function pentesFines(z,x,y,signal){
       if(n>=0){const o=4*((v+j*H)*N+u+i*H);out[o]=PENTES[n][1];out[o+1]=PENTES[n][2];out[o+2]=PENTES[n][3];out[o+3]=255}}}));
   return out}
 
+/* Arbres : hauteur au-dessus du sol (MNH LiDAR HD, IGN), en vert, du clair au foncé.
+   Cette hauteur compte aussi les toits et se trompe au bord des falaises : on garde ce que CoSIA classe en arbres ou broussailles,
+   et le reste (arbre isolé dans un pré) seulement si ce n'est ni bâti, ni bord de toit, ni route, ni eau, ni bloc rocheux d'altitude, et que le sol n'est pas trop raide */
+const BOIS=[[18,100,33],[76,145,41],[181,195,53]],EXCLU=[[206,112,121],[166,170,183],[98,208,255],[51,117,161],[233,239,254],[185,226,212]],NU=[[187,176,150]];   // EXCLU commence par le bâti ; NU : sol nu
+const VERTS=[[3,176,212,110],[10,104,170,72],[20,44,122,58],[30,16,78,44]];
+const enCours=[];let places=2;   // l'IGN refuse au-delà de 40 demandes par seconde : 2 à la fois par ouvrier, 280 ms au moins chacune
+async function chacunSonTour(f,signal){
+  if(places)places--;else await new Promise(ok=>enCours.push(ok));
+  const rendre=()=>{enCours.length?enCours.shift()():places++},t=Date.now();
+  if(signal.aborted){rendre();throw new DOMException('stop','AbortError')}   // tuile abandonnée : elle ne retarde pas les suivantes
+  try{return await f()}finally{setTimeout(rendre,Math.max(0,280-Date.now()+t))}}
+async function hauteurs(z,x,y,NA,signal){
+  const T=20037508.342789244,t=2*T/2**z,w=x*t-T,n=T-y*t,W=N+2*M,res=metres(z,y),pas=Math.max(1,Math.min(M>>1,Math.round(3/res)));
+  const[h,alt,...sols]=await Promise.all([
+    chacunSonTour(()=>prendre(`https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&STYLES=&CRS=EPSG:3857&BBOX=${[w,n-t,w+t,n]}&WIDTH=${NA}&HEIGHT=${NA}&FORMAT=image/x-bil;bits=32`,signal,15000,3),signal).then(b=>b.arrayBuffer()).then(b=>{if(b.byteLength!==NA*NA*4)throw new Error('Hauteurs illisibles');return new Float32Array(b)}),
+    altitudes(z,x,y,signal),
+    ...EDITIONS.map(an=>cosia(an,z,x,y,signal,NA).catch(e=>{if(e.status===404)return null;throw e}))]);
+  const bois=new Float32Array(NA*NA),proche=(d,o,L)=>d&&d[o+3]>100&&L.some(c=>Math.abs(d[o]-c[0])+Math.abs(d[o+1]-c[1])+Math.abs(d[o+2]-c[2])<30);
+  const R=NA>256?2:1,BATI=EXCLU.slice(0,1),bordToit=(u,v)=>{for(let j=Math.max(0,v-R);j<=Math.min(NA-1,v+R);j++)for(let i=Math.max(0,u-R);i<=Math.min(NA-1,u+R);i++)if(sols.some(d=>proche(d,4*(j*NA+i),BATI)))return true;return false};
+  const raide=i=>Math.hypot(alt[i+pas]-alt[i-pas],alt[i+pas*W]-alt[i-pas*W])>1.68*pas*res;   // plus de 40°
+  for(let v=0;v<NA;v++)for(let u=0;u<NA;u++){
+    const k=v*NA+u,a=h[k],o=4*k;if(!(a>=3&&a<=60))continue;   // vide hors de France : -9999
+    if(!sols.some(d=>proche(d,o,BOIS))){
+      if(sols.some(d=>proche(d,o,EXCLU)))continue;
+      const i=(M+(v*N/NA|0))*W+M+(u*N/NA|0);if(raide(i)||raide(i-pas)||raide(i+pas)||raide(i-pas*W)||raide(i+pas*W)||alt[i]>2400&&sols.some(d=>proche(d,o,NU))||bordToit(u,v))continue}
+    bois[k]=a}
+  return bois}
+/* Le vert et les arbres 3D partagent les hauteurs d'une tuile ; elles ne sont abandonnées que si plus personne ne les attend */
+const memo=new Map();
+function boisDe(z,x,y,NA,signal){
+  const k=[z,x,y,NA].join('/');let t=memo.get(k);
+  if(t)memo.delete(k);else{const ac=new AbortController();t={ac,n:0,fini:false,p:hauteurs(z,x,y,NA,ac.signal)};
+    const u=t;u.p.then(()=>{u.fini=true},()=>{if(memo.get(k)===u)memo.delete(k)})}
+  memo.set(k,t);t.n++;
+  if(memo.size>30)for(const[c,v]of memo)if(v.fini){memo.delete(c);break}
+  signal.addEventListener('abort',()=>{if(!--t.n&&!t.fini){t.ac.abort();if(memo.get(k)===t)memo.delete(k)}},{once:true});
+  return t.p}
+async function arbres(z,x,y,NA,signal){
+  const h=await boisDe(z,x,y,NA,signal),res=metres(z,y),out=new Uint8ClampedArray(NA*NA*4);
+  for(let v=0;v<NA;v++)for(let u=0;u<NA;u++){
+    const k=v*NA+u,a=h[k],o=4*k;if(!a)continue;
+    let q=1;while(q<VERTS.length-1&&a>VERTS[q][0])q++;
+    const A=VERTS[q-1],B=VERTS[q],f=Math.min(1,(a-A[0])/(B[0]-A[0]));
+    const haut=j=>h[j],lum=1+.3*Math.tanh((haut(u<NA-1?k+1:k)-haut(u?k-1:k)+haut(v<NA-1?k+NA:k)-haut(v?k-NA:k))/(8*res));   // cimes éclairées du nord-ouest, comme le relief
+    for(let c=1;c<4;c++)out[o+c-1]=(A[c]+(B[c]-A[c])*f)*lum;
+    out[o+3]=255}
+  return createImageBitmap(new ImageData(out,NA,NA))}
+
+/* Décodeur LAZ 1.4 (points 6 à 8) limité aux trois premières couches d'un bloc : position, hauteur, classe.
+   Écrit d'après laz-perf (Martin Isenburg, Hobu Inc., licence Apache 2.0) */
+class Modele{   // fréquences adaptatives d'un alphabet de n symboles
+  constructor(n){this.n=n;this.c=new Uint32Array(n).fill(1);this.d=new Uint32Array(n+1);this.tot=0;this.cyc=n;this.t=null;this.sh=0;this.ts=0;
+    if(n>16){let b=3;while(n>1<<b+2)b++;this.ts=1<<b;this.sh=15-b;this.t=new Uint16Array(this.ts+2)}
+    this.maj();this.cyc=this.reste=n+6>>1}
+  maj(){const{n,c,d,t,sh}=this;
+    if((this.tot+=this.cyc)>32768){let s=0;for(let i=0;i<n;i++)s+=c[i]=c[i]+1>>1;this.tot=s}
+    const e=Math.floor(2147483648/this.tot);let s=0,q=0;
+    for(let k=0;k<n;k++){d[k]=e*s>>>16;s+=c[k];if(t){const w=d[k]>>sh;while(q<w)t[++q]=k-1}}
+    if(t){t[0]=0;while(q<=this.ts)t[++q]=n-1}
+    this.reste=this.cyc=Math.min(5*this.cyc>>2,n+6<<3)}}
+class ModeleBit{constructor(){this.z=1;this.n=2;this.p=4096;this.cyc=this.reste=4}
+  maj(){if((this.n+=this.cyc)>8192){this.n=this.n+1>>1;this.z=this.z+1>>1;if(this.z===this.n)this.n++}
+    this.p=this.z*Math.floor(2147483648/this.n)>>>18;this.reste=this.cyc=Math.min(5*this.cyc>>2,64)}}
+class Flux{   // décodeur arithmétique
+  constructor(o,p){this.o=o;this.v=(o[p]<<24|o[p+1]<<16|o[p+2]<<8|o[p+3])>>>0;this.p=p+4;this.l=4294967295}
+  suite(){let{v,l,p}=this;const o=this.o;do{v=(v<<8|o[p++])>>>0;l=l<<8>>>0}while(l<16777216);this.v=v;this.l=l;this.p=p}
+  bit(m){const x=Math.imul(m.p,this.l>>>13)>>>0;let s;if(this.v>=x){s=1;this.v-=x;this.l-=x}else{s=0;this.l=x;m.z++}
+    if(this.l<16777216)this.suite();if(--m.reste===0)m.maj();return s}
+  symbole(m){const d=m.d,v=this.v,l=this.l>>>15,n0=m.n;let y=this.l,s,n,x;
+    if(m.t){const w=v/l>>>0,t=w>>m.sh;s=m.t[t];n=m.t[t+1]+1;while(n>s+1){const k=s+n>>1;if(d[k]>w)n=k;else s=k}
+      x=Math.imul(d[s],l)>>>0;if(s!==n0-1)y=Math.imul(d[s+1],l)>>>0}
+    else{x=s=0;n=n0;let k=n>>1;do{const z=Math.imul(l,d[k])>>>0;if(z>v){n=k;y=z}else{s=k;x=z}}while((k=s+n>>1)!==s)}
+    this.v=v-x;this.l=y-x;if(this.l<16777216)this.suite();
+    m.c[s]++;if(--m.reste===0)m.maj();return s}
+  bits(n){if(n>19){const b=this.bits(16);return(this.bits(n-16)<<16|b)>>>0}
+    const l=this.l>>>n,s=this.v/l>>>0;this.v-=s*l;this.l=l;if(l<16777216)this.suite();return s}}
+class Entier{   // écart entier prédit, corrigé sur k bits
+  constructor(ctx){this.k=0;this.m=Array.from({length:ctx},()=>new Modele(33));this.b=new ModeleBit;this.h=[]}
+  lire(f,pred,ctx){const k=this.k=f.symbole(this.m[ctx]);if(!k)return pred+f.bit(this.b)|0;if(k===32)return pred-2147483648|0;
+    let c=f.symbole(this.h[k]??=new Modele(1<<Math.min(k,8)));if(k>8)c=c<<k-8|f.bits(k-8);
+    return pred+(c>=2**(k-1)?c+1:c-(2**k-1))|0}}
+class Mediane{constructor(){this.a=[0,0,0,0,0];this.haut=true}
+  ajouter(v){const a=this.a;
+    if(this.haut){
+      if(v<a[2]){a[4]=a[3];a[3]=a[2];if(v<a[0]){a[2]=a[1];a[1]=a[0];a[0]=v}else if(v<a[1]){a[2]=a[1];a[1]=v}else a[2]=v}
+      else{if(v<a[3]){a[4]=a[3];a[3]=v}else a[4]=v;this.haut=false}}
+    else if(a[2]<v){a[0]=a[1];a[1]=a[2];if(a[4]<v){a[2]=a[3];a[3]=a[4];a[4]=v}else if(a[3]<v){a[2]=a[3];a[3]=v}else a[2]=v}
+    else{if(a[1]<v){a[0]=a[1];a[1]=v}else a[0]=v;this.haut=true}}}
+/* Parenté des retours laser : contexte 6 (positions) et 8 (hauteurs) */
+const R6=['0123453445555555','1013333333333333','2124444444433333','3345444444444444','4344544444444444','5344454444444444','3344445444444444','4344444544444444','4344444454444444','5344444445444444','5344444444544444','5334444444455444','5334444444455544','5334444444445554','5334444444444555','5334444444444455'].map(l=>Uint8Array.from(l,Number));
+const paresseux=n=>{const a=[];return i=>a[i]??=new Modele(n)};
+class Canal{constructor(){this.vu=false;this.chg=paresseux(128);this.can=new Modele(3);this.rnG=new Modele(13);this.nr=paresseux(16);this.rn=paresseux(16);this.cl=paresseux(256);
+  this.dx=new Entier(2);this.dy=new Entier(22);this.dz=new Entier(20);this.mx=Array.from({length:12},()=>new Mediane);this.my=Array.from({length:12},()=>new Mediane);this.lz=new Int32Array(8);
+  this.x=this.y=this.z=this.r=this.n=this.c=this.g=0}
+  reprendre(q){this.vu=true;for(const k of['x','y','z','r','n','c'])this[k]=q[k];this.lz.fill(q.z)}}
+/* o : début du bloc (au moins les trois premières couches) ; taille : octets d'un point brut ; voir(x,y,z,classe) pour chaque point */
+function lireBloc(o,taille,voir){
+  const d=new DataView(o.buffer,o.byteOffset,o.byteLength),nb=d.getUint32(taille,true),nbC=taille===30?9:taille===36?10:11,S=k=>d.getUint32(taille+4+4*k,true);
+  let p=taille+4+4*nbC;const fx=new Flux(o,p);p+=S(0);const fz=S(1)?new Flux(o,p):null;p+=S(1);const fc=S(2)?new Flux(o,p):null;
+  const C=[0,1,2,3].map(()=>null);let sc=o[15]>>4&3,c=C[sc]=new Canal;
+  c.reprendre({x:d.getInt32(0,true),y:d.getInt32(4,true),z:d.getInt32(8,true),r:o[14]&15,n:o[14]>>4,c:o[16]});voir(c.x,c.y,c.z,c.c);
+  for(let i=1;i<nb;i++){
+    const q=c,m=fx.symbole(q.chg((q.r===1?1:0)|(q.r>=q.n?2:0)|q.g<<2)),g=m>>4&1;
+    if(m&64){sc=(sc+fx.symbole(q.can)+1)%4;c=C[sc]??=new Canal;if(!c.vu)c.reprendre(q)}
+    let{n,r}=c;if(m&4)n=fx.symbole(c.nr(n));
+    const e=m&3;if(e===1)r=r+1&15;else if(e===2)r=r+15&15;else if(e===3)r=g?fx.symbole(c.rn(r)):r+fx.symbole(c.rnG)+2&15;
+    c.n=n;c.r=r;c.g=g;const seul=n===1?1:0,k6=R6[n][r]<<1|g;
+    let e1=c.dx.lire(fx,c.mx[k6].a[2],seul);c.x=c.x+e1|0;c.mx[k6].ajouter(e1);
+    e1=c.dy.lire(fx,c.my[k6].a[2],seul|Math.min(c.dx.k,20)&~1);c.y=c.y+e1|0;c.my[k6].ajouter(e1);
+    if(fz){const k8=Math.min(7,Math.abs(n-r));c.z=c.lz[k8]=c.dz.lire(fz,c.lz[k8],seul|Math.min(c.dx.k+c.dy.k>>1,18)&~1)}
+    if(fc)c.c=fc.symbole(c.cl((r===1&&r>=n?1:0)|(c.c&31)<<1));
+    voir(c.x,c.y,c.z,c.c)}
+}
+
+/* Arbres en 3D : les points de végétation d'un bloc du nuage LiDAR HD (IGN), prêts à dessiner, 8 octets chacun :
+   position dans le bloc, hauteur de l'arbre au quart de mètre, place du point dans l'arbre (0 au pied, 255 à la cime) */
+const sols=new Map();   // altitudes déjà décodées, partagées : lues jusqu'au bout même si un bloc est abandonné
+function solDe(z,x,y){const k=[z,x,y].join('/');let p=sols.get(k);if(!p){p=altitudes(z,x,y,new AbortController().signal);p.catch(()=>sols.delete(k));sols.set(k,p);if(sols.size>12)sols.delete(sols.keys().next().value)}return p}
+async function tranche(u,a,b,signal){   // une adresse par morceau : le navigateur les garde et les relit sans attendre
+  for(let i=1;;i++)try{const r=await fetch(`${u}?b=${a}-${b}`,{headers:{Range:`bytes=${a}-${b-1}`},signal:AbortSignal.any([signal,AbortSignal.timeout(20000)])});
+      if(r.status!==206){r.body?.cancel().catch(()=>{});throw Object.assign(new Error('Nuage HTTP '+r.status),{status:r.status})}return new Uint8Array(await r.arrayBuffer())}
+    catch(e){if(signal.aborted||e.status===404||e.status===429||i>=3)throw e;await new Promise(r=>setTimeout(r,600*i))}}
+/* Pour garder les arbres sur l'appareil : points triés par voisinage puis rangés octet par octet, bien plus faciles à compresser */
+const flux=(b,f)=>new Response(new Blob([b]).stream().pipeThrough(f)).arrayBuffer();
+async function plier(q,nb){
+  const b=new Uint8Array(q),cle=new Uint16Array(nb),ou=new Uint32Array(65537),ordre=new Uint32Array(nb),t=new Uint8Array(8*nb);
+  const ecarter=v=>{v=(v|v<<4)&3855;v=(v|v<<2)&13107;return(v|v<<1)&21845};
+  for(let i=0;i<nb;i++)ou[(cle[i]=ecarter(b[8*i+1])|ecarter(b[8*i+3])<<1)+1]++;
+  for(let i=0;i<65536;i++)ou[i+1]+=ou[i];for(let i=0;i<nb;i++)ordre[ou[cle[i]]++]=i;
+  for(let i=0;i<nb;i++){const o=8*ordre[i];for(let k=0;k<8;k++)t[k*nb+i]=b[o+k]}
+  return flux(t,new CompressionStream('deflate'))}
+async function deplier({z,nb}){
+  const t=new Uint8Array(await flux(z,new DecompressionStream('deflate')));if(t.length!==8*nb)throw new Error('Arbres gardés illisibles');
+  const b=new Uint8Array(8*nb);for(let k=0;k<8;k++)for(let i=0,o=k*nb;i<nb;i++)b[8*i+k]=t[o+i];return{q:b.buffer}}
+async function nuage({u,lot,...reste},signal){   // des blocs voisins dans le fichier, en une lecture
+  const a=lot[0].de,f=lot.at(-1),o=await tranche(u,a,f.de+Math.ceil(f.l*.72),signal);   // la fin d'un bloc (intensité, heure…) ne sert pas
+  const R=[];for(const b of lot){const v=await bloc(o.subarray(b.de-a,b.de-a+b.l),{u,...b,...reste},signal);v.z=v.manque?null:await plier(v.q,v.nb).catch(()=>null);R.push(v)}return R}
+const autour=new WeakMap();
+function presDuBois(h){   // cases à 4 pas au plus d'un arbre retenu par boisDe : ailleurs, l'IGN a souvent pris du rocher pour de la végétation
+  let m=autour.get(h);if(m)return m;const a=new Uint8Array(65536);m=new Uint8Array(65536);
+  for(let v=0;v<256;v++)for(let u=0;u<256;u++)if(h[v*256+u])a.fill(1,v*256+Math.max(0,u-4),v*256+Math.min(255,u+4)+1);
+  for(let v=0;v<256;v++)for(let j=Math.max(0,v-4);j<=Math.min(255,v+4);j++)for(let u=0;u<256;u++)m[v*256+u]|=a[j*256+u];
+  autour.set(h,m);return m}
+async function bloc(o,{u,de,l,taille,ech,dec,cote,coin,aff},signal){
+  const d=new DataView(o.buffer,o.byteOffset,o.byteLength),nbC=taille===30?9:taille===36?10:11,utile=taille+4+4*nbC+[0,1,2].reduce((s,k)=>s+d.getUint32(taille+4+4*k,true),0);
+  if(utile>o.length){const q=await tranche(u,de+o.length,de+l,signal),t=new Uint8Array(o.length+q.length);t.set(o);t.set(q,o.length);o=t}
+  /* sol et hauteur des arbres autour du bloc, en tuiles de niveau 15 ou 16 */
+  const z=cote>400?15:16,n=2**z,[ax,bx,cx,ay,by,cy]=aff,mx=(x,y)=>ax+bx*x+cx*y,my=(x,y)=>ay+by*x+cy*y,X=[mx(0,0),mx(cote,0),mx(0,cote),mx(cote,cote)],Y=[my(0,0),my(cote,0),my(0,cote),my(cote,cote)];
+  const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),T=new Map(),att=[];let manque=false;   // sans les hauteurs, le bloc est affiché mais pas gardé
+  for(let ty=Math.floor(y0*n);ty<=Math.floor(y1*n);ty++)for(let tx=Math.floor(x0*n);tx<=Math.floor(x1*n);tx++)
+    att.push(Promise.all([solDe(z,tx,ty),boisDe(z,tx,ty,256,signal).catch(e=>{if(signal.aborted)throw e;manque=true;return null})]).then(v=>T.set(tx+ty*n,v)));
+  await Promise.all(att);if(signal.aborted)throw new DOMException('stop','AbortError');
+  const fin=65535&~((1<<Math.max(0,Math.round(Math.log2(1000/cote))))-1);   // arrondi à 1,5 cm, bien assez : le laser est juste à 10 cm près
+  let nb=0,q=new Uint16Array(4*d.getUint32(taille,true)),b=new Uint8Array(q.buffer);const W=N+2*M;
+  lireBloc(o,taille,(x,y,h,c)=>{
+    if(c!==5&&c!==4)return;   // végétation haute et moyenne
+    const lx=x*ech[0]+dec[0]-coin[0],ly=y*ech[1]+dec[1]-coin[1],alt=h*ech[2]+dec[2],px=mx(lx,ly),py=my(lx,ly),fx=px*n,fy=py*n,tx=Math.floor(fx),ty=Math.floor(fy),t=T.get(tx+ty*n);if(!t)return;
+    const haut=alt-t[0][(M+((fy-ty)*N|0))*W+M+((fx-tx)*N|0)];if(haut<.4||haut>60)return;
+    let cime=haut;if(t[1]){const u=(fx-tx)*256|0,v=(fy-ty)*256|0;if(!presDuBois(t[1])[v*256+u])return;for(let j=Math.max(0,v-1);j<=Math.min(255,v+1);j++)for(let i=Math.max(0,u-1);i<=Math.min(255,u+1);i++)cime=Math.max(cime,t[1][j*256+i])}
+    if(cime<3)return;
+    const k=4*nb;q[k]=(px-x0)/(x1-x0)*65535&fin;q[k+1]=(py-y0)/(y1-y0)*65535&fin;q[k+2]=Math.max(0,Math.min(1,(alt-coin[2])/cote))*65535&fin;b[2*k+6]=Math.min(255,cime*4);b[2*k+7]=haut/cime*255&248;nb++});
+  q=q.slice(0,4*nb);return{q:q.buffer,nb,manque,x0,y0,dx:x1-x0,dy:y1-y0,z0:coin[2],dz:cote}}
+
 onmessage=async({data:m})=>{
   if(m.stop){encours.get(m.stop)?.abort();return}
   const ac=new AbortController();encours.set(m.id,ac);
   try{
     const{z,x,y,type,force}=m,res=metres(z,y);
+    if(type==='nuage'){const im=await nuage(m,ac.signal);return postMessage({id:m.id,im},im.flatMap(v=>v.z?[v.q,v.z]:[v.q]))}
+    if(type==='deplier'){const im=await deplier(m);return postMessage({id:m.id,im},[im.q])}
+    if(type.startsWith('arbres')){const im=await arbres(z,x,y,+type.slice(6),ac.signal);return postMessage({id:m.id,im},[im])}
     const fin=type==='pentes'&&z<14;
     const[a,gl]=await Promise.all([fin?pentesFines(z,x,y,ac.signal):altitudes(z,x,y,ac.signal),type==='rochers'?glacier(z,x,y,ac.signal):null]);
     if(ac.signal.aborted)throw new DOMException('stop','AbortError');
@@ -365,20 +538,23 @@ maplibregl.addProtocol('mnt',async({url},ac)=>{
   if(rates>=6&&Date.now()<reprend)throw new Error('relief en pause');
   try{const b=await prendre(url.replace('mnt://','https://'),ac.signal,{essais:2,sans404:true});rates=0;return{data:await b.arrayBuffer()}}
   catch(e){if(!ac.signal.aborted&&e.status!==404){rates++;reprend=Date.now()+8000}throw e}});
-/* Rochers et pentes : confiés à des ouvriers */
+/* Rochers, pentes et arbres : confiés à des ouvriers */
 const source=URL.createObjectURL(new Blob([$('ouvrier').textContent],{type:'text/javascript'}));
 const attente=new Map(),equipe=Array.from({length:Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-2))},()=>{
-  const w=new Worker(source);w.onmessage=({data:m})=>{const a=attente.get(m.id);if(!a){m.im?.close();return}attente.delete(m.id);m.im?a.ok({data:m.im}):a.ko(Object.assign(new Error(m.erreur),{status:m.status}))};return w});
+  const w=new Worker(source);w.onmessage=({data:m})=>{const a=attente.get(m.id);if(!a){m.im?.close?.();return}attente.delete(m.id);m.im?a.ok({data:m.im}):a.ko(Object.assign(new Error(m.erreur),{status:m.status}))};return w});
 let numero=0;
-maplibregl.addProtocol('calcul',({url},ac)=>new Promise((ok,ko)=>{
-  const[,type,z,x,y]=url.match(/calcul:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/),id=++numero,w=equipe[id%equipe.length];
-  attente.set(id,{ok,ko});w.postMessage({id,type,z:+z,x:+x,y:+y,force:+(url.split('?')[1]??50)/100});
-  ac.signal.addEventListener('abort',()=>{if(attente.delete(id)){w.postMessage({stop:id});ko(new DOMException('stop','AbortError'))}},{once:true})}));
+const confier=(m,ac,qui)=>new Promise((ok,ko)=>{
+  const id=++numero,w=equipe[(qui??id)%equipe.length];attente.set(id,{ok,ko});w.postMessage({id,...m});
+  ac.signal.addEventListener('abort',()=>{if(attente.delete(id)){w.postMessage({stop:id});ko(new DOMException('stop','AbortError'))}},{once:true})});
+maplibregl.addProtocol('calcul',async({url},ac)=>{const[,type,z,x,y]=url.match(/calcul:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)/),m={type,z:+z,x:+x,y:+y,force:+(url.split('?')[1]??50)/100};
+  if(!type.startsWith('arbres'))return confier(m,ac);
+  for(;;){const f=finesse,r=await confier({...m,type:'arbres'+f},ac);if(f===finesse)return r;r.data.close()}});   // 2D/3D changé entre-temps : la dernière réponse gagne, elle doit avoir la bonne finesse
 
 /* ---------- Carte ---------- */
 const wmts=(couche,format)=>`ign://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=${couche}&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/${format}`;
 const tuilesCalcul=c=>[`calcul://${c}/{z}/{x}/{y}?${$('contraste').value}`];
 const RELIEF='Relief : © <a href="https://mapterhorn.com/attribution">Mapterhorn</a>, LiDAR HD © IGN';
+const TUILES_ARBRES=n=>`calcul://arbres${n}/{z}/{x}/{y}`;   // points de mesure par tuile : 512 à plat, 256 en 3D où le nuage de points prend le relais
 const altitude=tileSize=>({type:'raster-dem',encoding:'terrarium',tiles:['mnt://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],tileSize,maxzoom:17,attribution:RELIEF});
 const texte=(id,couche,filtre,taille,couleur,police,o={})=>({id:'nom-'+id,type:'symbol',source:'ign',"source-layer":couche,filter:filtre,...(o.min?{minzoom:o.min}:{}),
   layout:{'text-field':['get','texte'],'text-font':['Source Sans Pro '+police],'text-size':taille,'text-max-width':8,'text-padding':o.marge??6,...(o.ligne?{'symbol-placement':'line-center'}:{})},
@@ -397,6 +573,7 @@ const map=new maplibregl.Map({container:'map',center:[6.8276,45.4051],zoom:13.2,
       rochers:{type:'raster',tileSize:512,maxzoom:17,tiles:tuilesCalcul('rochers'),attribution:RELIEF},
       voile:{type:'raster',tileSize:512,minzoom:9,maxzoom:17,tiles:tuilesCalcul('ombre'),attribution:RELIEF},
       pentes:{type:'raster',tileSize:512,minzoom:9,maxzoom:15,tiles:['calcul://pentes/{z}/{x}/{y}'],attribution:RELIEF},
+      arbres:{type:'raster',tileSize:512,minzoom:12,maxzoom:17,tiles:[TUILES_ARBRES(512)],attribution:'Arbres : LiDAR HD et CoSIA © IGN'},
       ign:{type:'vector',tiles:['https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf'],maxzoom:18,attribution:'Noms et bâtiments © IGN'}},
     layers:[
       {id:'fond',type:'background',paint:{'background-color':'#b9c6cf'}},
@@ -405,6 +582,9 @@ const map=new maplibregl.Map({container:'map',center:[6.8276,45.4051],zoom:13.2,
       {id:'plan',type:'raster',source:'plan',layout:{visibility:'none'},paint:{'raster-fade-duration':0}},
       {id:'voile',type:'raster',source:'voile',minzoom:10.5,layout:{visibility:'none'},paint:{'raster-fade-duration':0}},
       {id:'rochers',type:'raster',source:'rochers',layout:{visibility:'none'},paint:{'raster-fade-duration':0}},
+      /* Vert, ou gris clair sous les couleurs de pente. Deux couches : en 3D, MapLibre ne redessine le sol que si la liste des couches visibles change */
+      {id:'arbres',type:'raster',source:'arbres',minzoom:13.5,layout:{visibility:'none'},paint:{'raster-fade-duration':0,'raster-opacity':.8}},
+      {id:'arbresGris',type:'raster',source:'arbres',minzoom:13.5,layout:{visibility:'none'},paint:{'raster-fade-duration':0,'raster-opacity':.8,'raster-saturation':-1,'raster-brightness-min':.45}},
       {id:'pentes',type:'raster',source:'pentes',minzoom:12,layout:{visibility:'none'},paint:{'raster-fade-duration':0,'raster-opacity':.5}},
       /* Bâtiments IGN en volume. Au-dessus de tous les tracés posés au sol, sinon MapLibre redessine le sol une fois de plus */
       {id:'batiments',type:'fill-extrusion',source:'ign','source-layer':'bati_surf',minzoom:14,filter:['!',['in',['get','symbo'],['literal',['TENNIS_SURF','MULTI_SPORT_SURF','CIMETIERE_SURF','POSTE_ELEC_SURF','RESERVOIR_EAU_SURF']]]],
@@ -426,14 +606,16 @@ if(matchMedia('(max-width:700px),(max-height:500px)').matches)setTimeout(()=>doc
 /* Tuiles manquantes : on le dit (une face raide sans couleur tromperait), et on relance seul */
 const reprise=new Map();
 map.on('error',e=>{const x=e.error,s=e.sourceId;if(x?.name==='AbortError'||x?.status===404)return;console.warn(x?.message||x);
-  if(!s||s.startsWith('s2-')||reprise.has(s))return;
-  $('trous').hidden=false;reprise.set(s,setTimeout(()=>{reprise.delete(s);if(map.getSource(s))map.refreshTiles(s)},10000))});
+  if(s&&!s.startsWith('s2-'))reessayer(s)});
+function reessayer(s){if(reprise.has(s))return;
+  $('trous').hidden=false;reprise.set(s,setTimeout(()=>{reprise.delete(s);if(map.getSource(s))return map.refreshTiles(s);
+    for(const M of[blocs,dalles])for(const[k,v]of M)if(v.echec<Infinity||v.etat==='echec')M.delete(k);viserNuage()},10000))}
 map.on('idle',()=>{if(!reprise.size)$('trous').hidden=true});
 map.on('dataloading',()=>$('charge').classList.add('on'));
-map.on('idle',()=>$('charge').classList.remove('on'));
+map.on('idle',()=>{if(!nuageEnRoute())$('charge').classList.remove('on')});
 
 /* ---------- 2D / 3D ---------- */
-const relief3D=on=>{if(on!==!!map.getTerrain()){map.setTerrain(on?{source:'relief',exaggeration:1}:null);majBati()}};
+const relief3D=on=>{if(on!==!!map.getTerrain()){map.setTerrain(on?{source:'relief',exaggeration:1}:null);majBati();if(map.getLayer('nuage'))majArbres()}};
 /* À plat, la photo et la carte IGN montrent déjà les bâtiments : le volume cacherait les vrais toits */
 const majBati=()=>map.setLayoutProperty('batiments','visibility',map.getTerrain()||['neige','rochers'].includes(fond())?'visible':'none');
 const boutons=()=>{const d3=map.getPitch()>3;$('v3').setAttribute('aria-pressed',d3);$('v2').setAttribute('aria-pressed',!d3)};
@@ -793,7 +975,7 @@ boutonP.onclick=()=>{
   if(!navigator.geolocation)return arreterPosition('Position indisponible sur cet appareil.');
   debut=Date.now();window.Appli?window.Appli.boussole(true):addEventListener('deviceorientationabsolute',boussole);
   veille=navigator.geolocation.watchPosition(recue,e=>{   // les autres erreurs sont passagères : la mesure continue
-    if(e.code===1)arreterPosition("Position refusée. Pour l'autoriser : réglages du téléphone, Applications, Relief hiver, Autorisations.")},{enableHighAccuracy:true,maximumAge:5000});
+    if(e.code===1)arreterPosition("Position refusée. Pour l'autoriser : réglages du téléphone, Applications, Lapiaz, Autorisations.")},{enableHighAccuracy:true,maximumAge:5000});
   horloge=setInterval(surveiller,1000);surveiller()};
 map.on('dragstart',e=>{if(suivie&&!(e.originalEvent?.touches?.length>1)){suivie=false;etatPosition()}});   // zoomer à deux doigts garde le suivi
 map.on('zoomstart',e=>{if(e.originalEvent)cadre=0});
@@ -877,6 +1059,160 @@ async function majAvalanche(){
 setInterval(majAvalanche,6e4);   // un bulletin peut se périmer pendant que la carte reste ouverte
 fichierRando.then(d=>{if(d){massifs=d.massifs.map(([code,nom,A,region])=>({code,nom,region,anneaux:A.map(decoder)}));majAvalanche()}else $('avalanche').hidden=true});
 
+/* ---------- Arbres en 3D : nuage de points LiDAR HD (IGN), une trentaine de points par m² ----------
+   Un fichier COPC par km², de 80 à 600 Mo, rangé en arbre de blocs de plus en plus fins : on ne lit que les blocs visibles, plus fins de près */
+const TACTILE=matchMedia('(pointer:coarse)').matches,POINTS_MAX=TACTILE?25e5:6e6,ECART=TACTILE?2.6:2;   // points lus au plus ; écart visé entre deux points, en pixels
+const L93={n:.725607765053267,C:11754255.426096,X:700000,Y:12655612.049876,e:.0818191910428158};
+const versL93=(lng,lat)=>{const f=Math.sin(lat*Math.PI/180),R=L93.C*Math.exp(-L93.n*(Math.atanh(f)-L93.e*Math.atanh(L93.e*f))),g=L93.n*(lng-3)*Math.PI/180;return[L93.X+R*Math.sin(g),L93.Y-R*Math.cos(g)]};
+const deL93=(x,y)=>{const R=Math.hypot(x-L93.X,L93.Y-y),L=-Math.log(R/L93.C)/L93.n;let f=Math.tanh(L);for(let i=0;i<6;i++)f=Math.tanh(L+L93.e*Math.atanh(L93.e*f));   // en coordonnées Mercator de 0 à 1
+  return[(3+Math.atan2(x-L93.X,L93.Y-y)/L93.n*180/Math.PI+180)/360,.5-Math.atanh(f)/(2*Math.PI)]};
+const dalles=new Map(),blocs=new Map(),revues=new Set();   // dalles de 1 km ; blocs en route ou prêts ; dalles dont l'adresse a été redemandée
+let voulus=[],vueNuage=null,prochain=0,minuteur=0,rythme=180,refus429=0,quandChoisi=0,viseePrevue=0,viseeFaite=[];
+const creneau=()=>{const t=Math.max(Date.now(),prochain);prochain=t+rythme;return pause(t-Date.now())};
+/* L'IGN limite les lectures et compte aussi celles qu'il refuse : après un refus, tout s'arrête quelques secondes, puis repart moins vite */
+const refuse=()=>{if(Date.now()<prochain-1000)return;refus429++;rythme=Math.min(400,rythme+60);prochain=Date.now()+Math.min(12e3,3000*refus429)};
+/* Arbres déjà vus : gardés sur l'appareil, 500 Mo au plus, les moins récemment vus effacés d'abord. Sans ce stockage, tout marche comme avant */
+const STOCK_MAX=5e8,JOUR=864e5,stock=new Map();   // clé : édition du fichier et bloc ; valeur : poids et date
+let base=null,poidsStock=0,lectures=0,pleins=0;
+const attendre=r=>new Promise((ok,ko)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+const ecrire=(M,f)=>new Promise((ok,ko)=>{const t=base.transaction(M,'readwrite');t.oncomplete=ok;t.onabort=()=>ko(t.error);f(...M.map(m=>t.objectStore(m)))});
+const stockPret=(async()=>{try{
+  /* numéro à augmenter dès que le calcul des points change, sinon les anciens reviendraient */
+  const r=indexedDB.open('arbres',2);r.onupgradeneeded=()=>{const B=r.result;for(const m of[...B.objectStoreNames])B.deleteObjectStore(m);for(const m of['points','fiches','dalles'])B.createObjectStore(m)};
+  const B=await attendre(r);await compter(B);base=B;B.onversionchange=()=>{B.close();base=null;stock.clear();poidsStock=0;majStock()};
+  /* au-delà de 300, les plans de fichiers sans arbre gardé ne servent plus */
+  const utiles=new Set([...stock.keys()].map(c=>c.match(/_(\d{4})_(\d{4})_/)?.slice(1).join('-')));
+  ecrire(['dalles'],M=>{M.getAllKeys().onsuccess=e=>{const N=e.target.result;if(N.length>300)for(const n of N)if(!utiles.has(n))M.delete(n)}}).catch(()=>{})}
+  catch(e){console.warn('Arbres non gardés : '+e?.message)}})();
+async function compter(B){const m=B.transaction('fiches').objectStore('fiches'),[C,V]=await Promise.all([attendre(m.getAllKeys()),attendre(m.getAll())]);stock.clear();poidsStock=0;C.forEach((c,i)=>{stock.set(c,V[i]);poidsStock+=V[i].poids});majStock()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&base)compter(base).catch(()=>{})});   // un autre onglet a pu ajouter ou effacer
+function majStock(){$('stock').hidden=!$('arbres').checked||!poidsStock;$('stock').querySelector('span').textContent=poidsStock<1e6?'moins de 1 Mo':Math.round(poidsStock/1e6)+' Mo'}
+async function garder(L){   // [clé, bloc]
+  if(!base||!L.length)return;const F=L.map(([c,p])=>[c,{poids:p.z.byteLength+300,vu:Date.now()}]);
+  try{await ecrire(['points','fiches'],(P,Q)=>{L.forEach(([c,p])=>P.put(p,c));F.forEach(([c,f])=>Q.put(f,c))});
+    for(const[c,f]of F){poidsStock+=f.poids-(stock.get(c)?.poids||0);stock.set(c,f)}
+    if(poidsStock>STOCK_MAX)await alleger(STOCK_MAX*.9)}
+  catch(e){if(e?.name==='QuotaExceededError'&&pleins++<2)await alleger(poidsStock*.7).catch(()=>{});else console.warn('Arbres non gardés : '+e?.message)}
+  majStock()}
+async function alleger(cible){
+  const M=[];for(const[c,f]of[...stock].sort((a,b)=>a[1].vu-b[1].vu)){if(poidsStock<=cible)break;M.push(c);stock.delete(c);poidsStock-=f.poids}
+  await ecrire(['points','fiches'],(P,Q)=>{for(const c of M){P.delete(c);Q.delete(c)}})}
+$('stock').querySelector('button').onclick=async()=>{if(!base)return;try{await ecrire(['points','fiches','dalles'],(...M)=>{M.forEach(m=>m.clear());for(const[n,D]of dalles)if(D.etat==='prete')M[2].put({D,quand:Date.now()},n)});stock.clear();poidsStock=0;majStock()}catch(e){console.warn(e?.message)}};
+async function relire(v){   // un bloc déjà gardé : ni réseau, ni attente
+  lectures++;const ac=new AbortController();blocs.set(v.cle,{ac,cles:[v.cle],nb:0,local:true});
+  try{const p=await attendre(base.transaction('points').objectStore('points').get(v.s));if(!p)throw new Error('Arbres gardés introuvables');
+    const{data}=await confier({type:'deplier',z:p.z,nb:p.nb},ac),a=blocs.get(v.cle),f=stock.get(v.s);
+    if(a?.ac===ac){Object.assign(a,p.ou,{q:data.q,nb:p.nb,pret:true});map.triggerRepaint()}
+    if(f&&Date.now()-f.vu>JOUR){f.vu=Date.now();ecrire(['fiches'],Q=>Q.put(f,v.s)).catch(()=>{})}}
+  catch(e){if(!ac.signal.aborted){console.warn(e?.message);poidsStock-=stock.get(v.s)?.poids||0;stock.delete(v.s);if(blocs.get(v.cle)?.ac===ac)blocs.delete(v.cle)}}   // illisible : on le relira chez l'IGN
+  finally{lectures--;lancer()}}
+async function octets(u,a,b,essai=1){await creneau();const r=await fetch(`${u}?b=${a}-${b}`,{headers:{Range:`bytes=${a}-${b-1}`},signal:AbortSignal.timeout(15000)});if(r.status===429&&essai<4){refuse();return octets(u,a,b,essai+1)}if(r.status!==206){r.body?.cancel().catch(()=>{});throw Object.assign(new Error('Nuage HTTP '+r.status),{status:r.status})}return new DataView(await r.arrayBuffer())}
+async function ouvrirDalles(noms){   // adresses des fichiers, puis arbre des blocs de chacun
+  for(const n of noms)dalles.set(n,{etat:'attente'});
+  await Promise.race([stockPret,pause(2000)]);
+  /* plan des fichiers déjà gardé : repris tel quel pendant 30 jours, ou plus longtemps si le réseau manque */
+  const connues=new Map(),noter=(n,D)=>{dalles.set(n,D);if(base)ecrire(['dalles'],M=>M.put({D,quand:Date.now()},n)).catch(()=>{})},secours=n=>{const c=connues.get(n);dalles.set(n,c?c.D:{etat:'echec',quand:Date.now()});return!c};
+  if(base)try{const M=base.transaction('dalles').objectStore('dalles');await Promise.all(noms.map(async n=>{const c=await attendre(M.get(n));if(c)connues.set(n,c)}))}catch(e){console.warn(e?.message)}
+  noms=noms.filter(n=>{const c=connues.get(n);if(!c||Date.now()-c.quand>30*JOUR)return true;dalles.set(n,c.D)});
+  if(!noms.length)return viserNuage();
+  try{
+    const q=new URLSearchParams({SERVICE:'WFS',VERSION:'2.0.0',REQUEST:'GetFeature',TYPENAMES:'IGNF_LIDAR-HD_METADONNEE:metadata',OUTPUTFORMAT:'application/json',PROPERTYNAME:'url_npl,coordonnees_nw',CQL_FILTER:`coordonnees_nw IN (${noms.map(n=>`'${n}'`)})`});
+    const r=await fetch('https://data.geopf.fr/wfs/ows?'+q,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error('HTTP '+r.status);
+    const U=new Map((await r.json()).features.filter(f=>f.properties.url_npl&&/^\d{3,4}-\d{4}$/.test(f.properties.coordonnees_nw)&&f.properties.url_npl.startsWith('https://data.geopf.fr/')).map(f=>[f.properties.coordonnees_nw,f.properties.url_npl]));
+    await Promise.all(noms.map(async n=>{const u=U.get(n);if(!u)return dalles.set(n,{etat:'vide'});   // hors de France, ou pas encore livrée : redemandé à la prochaine ouverture
+      try{const d=await octets(u,0,589),f=o=>d.getFloat64(o,true),g=o=>Number(d.getBigUint64(o,true)),D={u,id:u.split('/').slice(-2).join('/'),taille:d.getUint16(105,true),ech:[f(131),f(139),f(147)],dec:[f(155),f(163),f(171)],demi:f(453),pas:f(461),noeuds:new Map()};
+        if(d.getUint32(0)!==0x4c415346||(d.getUint8(104)&63)<6)throw new Error('Nuage illisible');
+        D.coin=[f(429)-D.demi,f(437)-D.demi,f(445)-D.demi];D.zmin=f(219);D.zmax=f(211);
+        const pages=[[g(469),g(477)]];
+        while(pages.length){const[a,l]=pages.pop(),p=await octets(u,a,a+l);
+          for(let i=0;i<l;i+=32){const v=k=>p.getInt32(i+k,true),nb=v(28),de=Number(p.getBigUint64(i+16,true));if(nb===-1)pages.push([de,v(24)]);else if(nb>0)D.noeuds.set([v(0),v(4),v(8),v(12)].join('-'),{niv:v(0),x:v(4),y:v(8),z:v(12),de,l:v(24),nb})}}
+        D.etat='prete';noter(n,D)}
+      catch(e){if(e.status===404&&!connues.has(n))return dalles.set(n,{etat:'vide'});console.warn(e.message);if(secours(n))reessayer('nuage')}}));
+    viserNuage()}
+  catch(e){console.warn(e.message);if(noms.filter(n=>dalles.get(n)?.etat==='attente').map(secours).some(Boolean))reessayer('nuage');viserNuage()}}
+/* Sous les couleurs de pente, pas de nuage : il les cacherait. Le gris à plat le remplace.
+   Quels blocs dessiner : ceux qu'on voit, du plus grossier à l'écran au plus fin, jusqu'au nombre de points permis */
+function viserNuage(){
+  clearTimeout(minuteur);clearTimeout(viseePrevue);minuteur=viseePrevue=0;quandChoisi=Date.now();viseeFaite=vueNuage?.m||[];
+  if(!$('arbres').checked||$('pentes').checked||!map.getTerrain()||map.getZoom()<14.5||!vueNuage){voulus=[];for(const[k,b]of blocs)if(!b.vbo){b.ac.abort();blocs.delete(k)}redessiner();return}
+  const{m,oeil,focale,kz}=vueNuage,[cx,cy]=versL93(...map.getCenter().toArray()),zc=map.queryTerrainElevation(map.getCenter())??1500;
+  const vu=(x,y,z,c,h)=>{let g=1,d=1,b=1,t=1,ar=1;for(let i=0;i<8;i++){const[X,Y]=deL93Vite(x+(i&1)*c,y+(i>>1&1)*c),Z=(z+(i>>2)*h)*kz,w=m[3]*X+m[7]*Y+m[11]*Z+m[15],px=m[0]*X+m[4]*Y+m[8]*Z+m[12],py=m[1]*X+m[5]*Y+m[9]*Z+m[13];if(px>=-w)g=0;if(px<=w)d=0;if(py>=-w)b=0;if(py<=w)t=0;if(w>0)ar=0}return!(g||d||b||t||ar)};
+  const recul=(x,y,z,c,h)=>Math.hypot(Math.max(x-oeil[0],0,oeil[0]-x-c),Math.max(y-oeil[1],0,oeil[1]-y-c),Math.max(z-oeil[2],0,oeil[2]-z-h));
+  const file=[],nouvelles=[],K=Math.floor(cx/1000),L=Math.floor(cy/1000);
+  for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){
+    const X=K+i,Y=L+j,n=String(X).padStart(4,'0')+'-'+(Y+1),D=dalles.get(n),z=D?.zmin??zc-400,h=D?.zmax?D.zmax-D.zmin:800;
+    if(3.4*focale/Math.max(1,recul(X*1000,Y*1000,z,1000,h))<ECART||!vu(X*1000,Y*1000,z,1000,h))continue;
+    if(!D||D.etat==='echec'&&Date.now()-D.quand>9000)nouvelles.push([Math.hypot(i,j),n]);else if(D.etat==='prete')file.push([1e9,D,'0-0-0-0',n])}
+  if(nouvelles.length)ouvrirDalles(nouvelles.sort((a,b)=>a[0]-b[0]).slice(0,6).map(v=>v[1]));
+  voulus=[];let total=0;
+  while(file.length&&total<POINTS_MAX){
+    let q=0;for(let i=1;i<file.length;i++)if(file[i][0]>file[q][0])q=i;
+    const[,D,k,n]=file.splice(q,1)[0],b=D.noeuds.get(k);total+=b.nb;voulus.push({cle:n+'/'+k,s:D.id+'/'+k,D,b});
+    const c=2*D.demi/2**(b.niv+1),pas=D.pas/2**b.niv;
+    for(let i=0;i<8;i++){const x=2*b.x+(i&1),y=2*b.y+(i>>1&1),z=2*b.z+(i>>2),e=[b.niv+1,x,y,z].join('-');if(!D.noeuds.has(e))continue;
+      const o=[D.coin[0]+x*c,D.coin[1]+y*c,D.coin[2]+z*c],px=pas*focale/Math.max(1,recul(...o,c,c));if(px>ECART&&vu(...o,c,c))file.push([px,D,e,n])}}
+  const garde=new Set(voulus.map(v=>v.cle));
+  for(const[k,b]of blocs)if(b.echec&&Date.now()-b.echec>9000)blocs.delete(k);
+  for(const[k,b]of blocs)if(!garde.has(k)&&!b.vbo&&(b.pret||!b.cles.some(c=>garde.has(c)))){b.ac.abort();blocs.delete(k)}
+  let gardes=0;for(const[k,b]of[...blocs].reverse())if(b.vbo&&(gardes+=b.nb)>POINTS_MAX&&!garde.has(k)){b.gl.deleteBuffer(b.vbo);blocs.delete(k)}
+  redessiner();lancer()}
+const redessiner=()=>map.triggerRepaint();   // toujours : c'est le repos de la carte, ensuite, qui retire les messages
+function lancer(){
+  if(base)for(const v of voulus){if(lectures>=8)break;if(!blocs.has(v.cle)&&stock.has(v.s))relire(v)}
+  if(minuteur)return;let actifs=0;for(const b of blocs.values())if(!b.vbo&&!b.pret&&!b.echec&&!b.local)actifs++;
+  if(nuageEnRoute())$('charge').classList.add('on');else redessiner();
+  const v=actifs<24&&voulus.find(v=>!blocs.has(v.cle)&&!stock.has(v.s));if(!v)return;
+  const reste=prochain-Date.now();if(reste>0){minuteur=setTimeout(()=>{minuteur=0;lancer()},reste);return}
+  prochain=Date.now()+rythme;
+  /* on joint à ce bloc ses voisins de fichier attendus eux aussi, jusqu'à 1 Mo */
+  const{D}=v,V=voulus.filter(w=>w.D===D&&!blocs.has(w.cle)&&!stock.has(w.s)).sort((a,b)=>a.b.de-b.b.de);let i=V.indexOf(v),j=i;const poids=(i,j)=>V[j].b.de+V[j].b.l-V[i].b.de,trou=k=>V[k+1].b.de-V[k].b.de-V[k].b.l;
+  for(let suite=true;suite;){suite=false;if(j+1<V.length&&trou(j)<6e4&&poids(i,j+1)<1e6){j++;suite=true}if(i>0&&trou(i-1)<6e4&&poids(i-1,j)<1e6){i--;suite=true}}
+  const L=V.slice(i,j+1),ac=new AbortController(),cles=L.map(w=>w.cle);for(const c of cles)blocs.set(c,{ac,cles,nb:0});
+  const lot=L.map(({b})=>{const cote=2*D.demi/2**b.niv,coin=[b.x,b.y,b.z].map((q,i)=>D.coin[i]+q*cote),o=deL93(coin[0],coin[1]),e=deL93(coin[0]+cote,coin[1]),f=deL93(coin[0],coin[1]+cote);
+    return{de:b.de,l:b.l,cote,coin,aff:[o[0],(e[0]-o[0])/cote,(f[0]-o[0])/cote,o[1],(e[1]-o[1])/cote,(f[1]-o[1])/cote]}});
+  confier({type:'nuage',u:D.u,taille:D.taille,ech:D.ech,dec:D.dec,lot},ac,Math.floor(lot[0].coin[0]/250)+2*Math.floor(lot[0].coin[1]/250))
+    .then(({data})=>{refus429=0;garder(data.flatMap(({z,nb,q,manque,...ou},i)=>z?[[L[i].s,{z,nb,ou}]]:[]));
+        data.forEach(({z,...q},i)=>{const a=blocs.get(cles[i]);if(a?.ac===ac)Object.assign(a,q,{pret:true})});map.triggerRepaint()},
+      e=>{if(ac.signal.aborted)return;const trop=e.status===429;if(trop)refuse();else console.warn(e.message);
+        if(e.status===404){   // fichier retiré : l'IGN a peut-être livré une nouvelle édition, on redemande l'adresse une fois
+          const n=cles[0].split('/')[0],meme=dalles.get(n)===D;
+          if(meme&&revues.has(n)){for(const c of cles)blocs.set(c,{ac,cles,nb:0,echec:Infinity});return}
+          for(const c of cles)blocs.delete(c);
+          if(meme){revues.add(n);dalles.delete(n);if(base)ecrire(['dalles'],M=>M.put({D,quand:0},n)).catch(()=>{});viserNuage()}return}
+        for(const c of cles)if(trop&&refus429<4)blocs.delete(c);else blocs.set(c,{ac,cles,nb:0,echec:Date.now()});if(!trop||refus429>=4)reessayer('nuage')}).finally(lancer);
+  lancer()}
+const nuageEnRoute=()=>[...dalles.values()].some(d=>d.etat==='attente')||voulus.some(v=>{const b=blocs.get(v.cle);return!b||!b.vbo&&!b.pret&&!b.echec});
+/* Conversion rapide autour de la vue : assez juste pour savoir ce qu'on voit */
+let ancre=null;
+function deL93Vite(x,y){if(!ancre||Math.hypot(x-ancre.x,y-ancre.y)>6000){const o=deL93(x,y),e=deL93(x+1000,y),f=deL93(x,y+1000);ancre={x,y,o,a:[(e[0]-o[0])/1000,(f[0]-o[0])/1000],b:[(e[1]-o[1])/1000,(f[1]-o[1])/1000]}}
+  const u=x-ancre.x,v=y-ancre.y;return[ancre.o[0]+ancre.a[0]*u+ancre.a[1]*v,ancre.o[1]+ancre.b[0]*u+ancre.b[1]*v]}
+const dessinNuage={id:'nuage',type:'custom',renderingMode:'3d',
+  onAdd(carte,gl){
+    const S=(t,c)=>{const s=gl.createShader(t);gl.shaderSource(s,c);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.warn(gl.getShaderInfoLog(s));return s},P=this.p=gl.createProgram();
+    gl.attachShader(P,S(gl.VERTEX_SHADER,`#version 300 es
+      uniform mat4 M;uniform vec3 T;layout(location=0)in vec3 p;layout(location=1)in vec2 a;out vec3 c;
+      vec3 vert(float h){vec3 A=vec3(.69,.831,.431),B=vec3(.408,.667,.282),C=vec3(.173,.478,.227),D=vec3(.063,.306,.173);return h<10.?mix(A,B,clamp((h-3.)/7.,0.,1.)):h<20.?mix(B,C,(h-10.)/10.):mix(C,D,clamp((h-20.)/10.,0.,1.));}
+      void main(){gl_Position=M*vec4(p,1.);gl_PointSize=clamp(max(T.x,T.y/gl_Position.w),1.,T.z);
+        float r=fract(sin(dot(p,vec3(127.1,311.7,74.7))*61.)*437.58);c=vert(a.x*63.75)*(.5+.62*a.y)*(.88+.24*r);}   /* pied sombre, cime claire */`));
+    gl.attachShader(P,S(gl.FRAGMENT_SHADER,`#version 300 es
+      precision mediump float;in vec3 c;out vec4 f;void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;f=vec4(c*(1.06-.22*d-.1*q.y),1.);}`));
+    gl.linkProgram(P);this.u=Object.fromEntries(['M','T'].map(n=>[n,gl.getUniformLocation(P,n)]));this.vao=gl.createVertexArray()},
+  render(gl,{defaultProjectionData:{mainMatrix:m},fov}){
+    /* l'œil : le point que la matrice envoie nulle part à l'écran */
+    const H=map.getCanvas().clientHeight,kz=maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(),1).z,L=[0,1,3].map(i=>[m[i],m[4+i],m[8+i],-m[12+i]]),det=(a,b,c)=>L[0][a]*(L[1][b]*L[2][c]-L[1][c]*L[2][b])-L[0][b]*(L[1][a]*L[2][c]-L[1][c]*L[2][a])+L[0][c]*(L[1][a]*L[2][b]-L[1][b]*L[2][a]),q=det(0,1,2),ex=det(3,1,2)/q,ey=det(0,3,2)/q,ez=det(0,1,3)/q/kz;
+    const focale=H/2/Math.tan(fov/2);vueNuage={m:Array.from(m),kz,focale,oeil:[...versL93(ex*360-180,Math.atan(Math.sinh(Math.PI*(1-2*ey)))*180/Math.PI),ez]};
+    if($('arbres').checked&&vueNuage.m.some((v,i)=>v!==viseeFaite[i])&&!viseePrevue)viseePrevue=setTimeout(viserNuage,Math.max(0,quandChoisi+250-Date.now()));   // seulement si la vue a bougé, sinon la carte ne se repose jamais
+    if(!voulus.length)return;
+    const dpr=gl.drawingBufferHeight/H,w1=Math.hypot(m[3],m[7],m[11]/1)*kz;   // profondeur gagnée par mètre
+    gl.useProgram(this.p);gl.bindVertexArray(this.vao);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.disable(gl.BLEND);
+    gl.uniform3f(this.u.T,(ECART+1)*dpr,.42*focale*w1*dpr,40*dpr);
+    for(const{cle}of voulus){const b=blocs.get(cle);if(!b?.pret&&!b?.vbo)continue;
+      if(!b.vbo){b.vbo=gl.createBuffer();b.gl=gl;gl.bindBuffer(gl.ARRAY_BUFFER,b.vbo);gl.bufferData(gl.ARRAY_BUFFER,b.q,gl.STATIC_DRAW);b.q=null}
+      if(!b.nb)continue;
+      const X=b.x0,Y=b.y0,Z=b.z0*kz,dz=b.dz*kz,M=new Float32Array(16);for(let i=0;i<4;i++){M[i]=m[i]*b.dx;M[4+i]=m[4+i]*b.dy;M[8+i]=m[8+i]*dz;M[12+i]=m[i]*X+m[4+i]*Y+m[8+i]*Z+m[12+i]}
+      gl.uniformMatrix4fv(this.u.M,false,M);gl.bindBuffer(gl.ARRAY_BUFFER,b.vbo);gl.vertexAttribPointer(0,3,gl.UNSIGNED_SHORT,true,8,0);gl.vertexAttribPointer(1,2,gl.UNSIGNED_BYTE,true,8,6);gl.drawArrays(gl.POINTS,0,b.nb)}
+    gl.bindVertexArray(null)}};
+
 /* ---------- Panneau ---------- */
 const fond=()=>document.querySelector('[name=fond]:checked').value;
 const TEXTES={
@@ -896,12 +1232,21 @@ function majNoms(){const on=$('noms').checked&&fond()!=='plan';for(const l of ma
 function majPentes(){const on=$('pentes').checked;map.setLayoutProperty('pentes','visibility',on?'visible':'none');$('legende').hidden=$('notePente').hidden=!on;
   $('notePente').textContent=map.getZoom()<12?'Zoomez pour afficher les pentes.':'Calculées sur le relief sans neige, tous les 5 m environ, moins finement au loin ou en vue large. Une zone sans couleur peut cacher un passage raide.'}
 $('legende').innerHTML=[['30-35°','#F1E70B','#14242f'],['35-40°','#F86F21','#14242f'],['40-45°','#F80000','#000'],['45° et +','#CB87BA','#14242f']].map(([t,c,e])=>`<span style="background:${c};color:${e}">${t}</span>`).join('');
+/* Sous les couleurs de pente, le vert les fausserait : les arbres passent en gris clair */
+let finesse=512;
+function majArbres(){const on=$('arbres').checked,gris=$('pentes').checked;
+  map.setLayoutProperty('arbres','visibility',on&&!gris?'visible':'none');map.setLayoutProperty('arbresGris','visibility',on&&gris?'visible':'none');
+  const f=map.getTerrain()?256:512;if(f!==finesse){finesse=f;map.getSource('arbres').setTiles([TUILES_ARBRES(f)])}
+  viserNuage();
+  $('legendeArbres').hidden=$('noteArbres').hidden=!on;majStock();legendeArbres(gris);
+  $('noteArbres').textContent=map.getZoom()<13.5?'Zoomez pour afficher les arbres.':`Arbres de 3 m et plus, au moment du relevé LiDAR (2021-2022), en France seulement. ${map.getZoom()<15?'En vue large, des arbres isolés manquent et les hauteurs sont réduites. ':''}${gris?'En gris et à plat, pour ne pas fausser ni cacher les couleurs de pente. ':''}${map.getTerrain()&&!gris?`En 3D, de près, chaque point est une mesure du laser : comptez ${TACTILE?'20 à 35':'35 à 60'} Mo pour une vue nouvelle. `:''}Une forêt ne protège pas toujours des avalanches.`}
+function legendeArbres(gris){$('legendeArbres').innerHTML=[['3 m','#B0D46E',206],['10 m','#68AA48',178],['20 m','#2C7A3A',156],['30 m et +','#104E2C',140]].map(([t,c,g],i)=>`<span style="background:${gris?`rgb(${g},${g},${g})`:c};color:${gris||i<2?'#14242f':'#fff'}">${t}</span>`).join('')}   // gris : ceux que donne la couche arbresGris
 $('lieu').append(new Option('Choisir un sommet',''),...LIEUX.map(([n],i)=>new Option(n,i)));
 $('lieu').onchange=e=>{const l=LIEUX[e.target.value];if(!l)return;suivie=false;etatPosition();map.flyTo({center:[l[1],l[2]],zoom:13.6,duration:2500,...(map.getPitch()>3?{pitch:62}:{})});if(petit.matches)replier(true)};
 map.on('movestart',e=>{if(e.originalEvent)$('lieu').value=''});
 /* Contraste : les tuiles d'ombrage sont recalculées (en 3D, MapLibre ne redessine pas le sol si l'on change seulement une transparence) */
 let tc;$('contraste').oninput=()=>{clearTimeout(tc);tc=setTimeout(()=>{for(const c of ['rochers','ombre'])map.getSource(c==='ombre'?'voile':c).setTiles(tuilesCalcul(c))},180)};
-$('couches').onchange=majFond;$('noms').onchange=majNoms;$('pentes').onchange=()=>{majPentes();majPistes()};
+$('couches').onchange=majFond;$('noms').onchange=majNoms;$('pentes').onchange=()=>{majPentes();majArbres();majPistes()};$('arbres').onchange=majArbres;
 const petit=matchMedia('(max-width:700px),(max-height:500px)');
 const bas=()=>document.body.style.setProperty('--bas',$('panneau').offsetHeight+'px');
 const replier=f=>{$('avalanche').open=false;$('panneau').classList.toggle('ferme',f);$('replier').textContent=f?'Réglages':'Réduire';$('replier').setAttribute('aria-expanded',!f);bas()};
@@ -914,10 +1259,14 @@ majTexte();
 
 map.once('style.load',()=>{   // sans attendre les tuiles : une seule tuile figée bloquerait tout
   for(const s of ['photo','ombre'])map.setSourceTileLodParams(6,3,s);   // lointain plus net ; jamais sur « relief »
-  relief3D(map.getPitch()>0);boutons();majFond();majPentes();
+  const poserNuage=()=>{const L=map.getStyle().layers;map.addLayer(dessinNuage,L[L.findIndex(l=>l.id==='batiments')+1].id)};poserNuage();
+  /* Android peut reprendre la carte graphique à une appli en arrière-plan. Au retour, MapLibre refait tout sauf cette couche, et décale le sol */
+  map.on('webglcontextlost',()=>{for(const b of blocs.values())b.ac.abort();blocs.clear();voulus=[];viseeFaite=[]});
+  map.on('style.load',()=>{poserNuage();const t=map.getTerrain();if(t){map.setTerrain(null);map.setTerrain(t)}});
+  relief3D(map.getPitch()>0);boutons();majFond();majPentes();majArbres();
   Promise.all([fichierPistes,Promise.race([new Promise(ok=>map.once('idle',ok)),pause(3000)])]).then(async([d])=>{await poserPistes(d);poserRando(await fichierRando)});   // le relief d'abord, 3 s d'attente au plus
  
-  let t;map.on('moveend',()=>{clearTimeout(t);t=setTimeout(()=>{majTexte();majPentes();majPistes();majRando();majAvalanche();if(!suivie||Date.now()>repos)majNeige();majDates()},500)})});
+  let t;map.on('moveend',()=>{clearTimeout(t);t=setTimeout(()=>{majTexte();majPentes();majArbres();majPistes();majRando();majAvalanche();if(!suivie||Date.now()>repos)majNeige();majDates()},500)})});
 window.map=map;
 </script>
 </body>
