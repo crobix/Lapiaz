@@ -415,8 +415,16 @@ function lireBloc(o,taille,voir){
    position dans le bloc, hauteur de l'arbre au quart de mètre, place du point dans l'arbre (0 au pied, 255 à la cime) */
 const sols=new Map();   // altitudes déjà décodées, partagées : lues jusqu'au bout même si un bloc est abandonné
 function solDe(z,x,y){const k=[z,x,y].join('/');let p=sols.get(k);if(!p){p=altitudes(z,x,y,new AbortController().signal);p.catch(()=>sols.delete(k));sols.set(k,p);if(sols.size>12)sols.delete(sols.keys().next().value)}return p}
-async function tranche(u,a,b,signal){   // une adresse par morceau : le navigateur les garde et les relit sans attendre
-  for(let i=1;;i++)try{const r=await fetch(`${u}?b=${a}-${b}`,{headers:{Range:`bytes=${a}-${b-1}`},signal:AbortSignal.any([signal,AbortSignal.timeout(20000)])});
+/* L'IGN laisse parfois une lecture sans réponse pendant 15 à 20 s : passé 4 s, on la redemande à côté, et la première réponse gagne */
+async function demander(u,a,b,signal){   // une adresse par morceau : le navigateur les garde et les relit sans attendre
+  const C=[],partir=()=>{const c=new AbortController(),n=C.push(c);
+    return fetch(`${u}?b=${a}-${b}${n>1?'&e='+n:''}`,{headers:{Range:`bytes=${a}-${b-1}`},signal:AbortSignal.any([signal,c.signal,AbortSignal.timeout(25000)])}).then(r=>({r,c}))};
+  const un=partir();let g=await Promise.race([un,new Promise(ok=>setTimeout(ok,4000))]);
+  if(!g)g=await Promise.any([un,partir().then(x=>{if(x.r.status===206)return x;x.c.abort();throw Object.assign(new Error('Nuage HTTP '+x.r.status),{status:x.r.status})})]).catch(e=>{throw e.errors?.[0]||e});
+  for(const c of C)if(c!==g.c)c.abort();
+  return g.r}
+async function tranche(u,a,b,signal){
+  for(let i=1;;i++)try{const r=await demander(u,a,b,signal);
       if(r.status!==206){r.body?.cancel().catch(()=>{});throw Object.assign(new Error('Nuage HTTP '+r.status),{status:r.status})}return new Uint8Array(await r.arrayBuffer())}
     catch(e){if(signal.aborted||e.status===404||e.status===429||i>=3)throw e;await new Promise(r=>setTimeout(r,600*i))}}
 /* Pour garder les arbres sur l'appareil : points triés par voisinage puis rangés octet par octet, bien plus faciles à compresser */
@@ -475,6 +483,7 @@ onmessage=async({data:m})=>{
   try{
     const{z,x,y,type,force}=m,res=metres(z,y);
     if(type==='nuage'){const im=await nuage(m,ac.signal);return postMessage({id:m.id,im},im.flatMap(v=>v.z?[v.q,v.z]:[v.q]))}
+    if(type==='octets'){const o=await tranche(m.u,m.a,m.b,ac.signal);return postMessage({id:m.id,im:o.buffer},[o.buffer])}
     if(type==='sonde')return postMessage({id:m.id,im:await sonde(m,ac.signal)});
     if(type==='deplier'){const im=await deplier(m);return postMessage({id:m.id,im},[im.q])}
     if(type.startsWith('arbres')){const im=await arbres(z,x,y,+type.slice(6),ac.signal);return postMessage({id:m.id,im},[im])}
@@ -1127,7 +1136,8 @@ async function sonder(v){
     else{if(z)garder([[v.s,{z,nb,ou}]]);if(a?.ac===ac){Object.assign(a,ou,{q,nb,pret:true});map.triggerRepaint()}}}
   catch(e){if(!ac.signal.aborted){console.warn(e?.message);blocs.set(v.cle,{ac,cles:[v.cle],nb:0,echec:Date.now()});reessayer('nuage')}}
   finally{sondes--;lancer()}}
-async function octets(u,a,b,essai=1){await creneau();const r=await fetch(`${u}?b=${a}-${b}`,{headers:{Range:`bytes=${a}-${b-1}`},signal:AbortSignal.timeout(15000)});if(r.status===429&&essai<4){refuse();return octets(u,a,b,essai+1)}if(r.status!==206){r.body?.cancel().catch(()=>{});throw Object.assign(new Error('Nuage HTTP '+r.status),{status:r.status})}return new DataView(await r.arrayBuffer())}
+async function octets(u,a,b,essai=1){await creneau();try{return new DataView((await confier({type:'octets',u,a,b},new AbortController())).data)}
+  catch(e){if(e.status!==429||essai>=4)throw e;refuse();return octets(u,a,b,essai+1)}}
 async function ouvrirDalles(noms){   // adresses des fichiers, puis arbre des blocs de chacun
   for(const n of noms)dalles.set(n,{etat:'attente'});
   await Promise.race([stockPret,pause(2000)]);
