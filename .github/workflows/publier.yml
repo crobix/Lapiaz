@@ -1,6 +1,8 @@
 # Pousser une étiquette construit l'application, attend l'accord du propriétaire, la signe et la publie :
 #
-#   git tag v0.7 -m "Ce qui a changé" && git push --atomic origin main v0.7
+#   git tag v0.9 -m "- Ce qui a changé" && git push --atomic origin main v0.9
+#
+# Le message est affiché sur les téléphones avant la mise à jour.
 #
 # La clé de signature n'est jamais donnée à la construction. La signature se fait ensuite, sur une autre
 # machine, sans exécuter le code du dépôt.
@@ -79,14 +81,20 @@ jobs:
           code="${BASH_REMATCH[1]}"
           [ "v${BASH_REMATCH[2]}" = "$ETIQUETTE" ] || arret "La version construite n'est pas $ETIQUETTE"
           ! grep -q '^application-debuggable' <<< "$infos" || arret "Version de débogage"
-          publie=$(curl -fsSL --retry 3 "https://github.com/$GH_REPO/releases/latest/download/version.json" | jq -e .code)
+          curl -fsSL --retry 3 -o precedente.json "https://github.com/$GH_REPO/releases/latest/download/version.json"
+          publie=$(jq -e .code precedente.json)
           [ "$code" -gt "$publie" ] || arret "$ETIQUETTE n'est pas plus récente que la version déjà publiée : les téléphones l'ignoreraient"
-          printf '{"code":%d,"version":"%s","sha256":"%s"}\n' "$code" "${ETIQUETTE#v}" "$(sha256sum relief-hiver.apk | cut -d' ' -f1)" > version.json
+          echo "CODE=$code" >> "$GITHUB_ENV"
       - name: Publier
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -o pipefail
           [ "$(gh api "repos/$GH_REPO/commits/refs/tags/$ETIQUETTE" --jq .sha)" = "$GITHUB_SHA" ] || { echo "::error::L'étiquette $ETIQUETTE a été déplacée depuis la construction"; exit 1; }
           read -r type objet < <(gh api "repos/$GH_REPO/git/ref/tags/$ETIQUETTE" --jq '.object | "\(.type) \(.sha)"')
           if [ "$type" = tag ]; then gh api "repos/$GH_REPO/git/tags/$objet" --jq .message | sed '/^-----BEGIN/,$d' > notes.md; else : > notes.md; fi
+          grep -q '[^[:space:]]' notes.md || { echo "::error::$ETIQUETTE n'a pas de message, or c'est la liste des nouveautés. Refaites-la : git tag -f $ETIQUETTE -m '- Ce qui a changé' && git push --force origin $ETIQUETTE"; exit 1; }
+          # Lu par les téléphones. Les nouveautés des dix dernières versions, pour ceux qui en ont sauté
+          jq -n --argjson code "$CODE" --arg version "${ETIQUETTE#v}" --arg sha256 "$(sha256sum relief-hiver.apk | cut -d' ' -f1)" --argjson taille "$(stat -c %s relief-hiver.apk)" --rawfile texte notes.md --slurpfile avant precedente.json \
+            '{$code, $version, $sha256, $taille, nouveautes: ([{$code, $version, $texte}] + ($avant[0].nouveautes // []))[:10]}' > version.json
           gh release create "$ETIQUETTE" --verify-tag --latest --title "Version ${ETIQUETTE#v}" --notes-file notes.md relief-hiver.apk version.json

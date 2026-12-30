@@ -14,7 +14,9 @@ Un lapiaz est une dalle de calcaire creusée de fissures, que la neige cache en 
 2. Ouvrez le fichier et acceptez l'installation. L'application n'est pas sur le Play Store : Android et Google Play Protect affichent un avertissement.
 3. À la première mise à jour, l'application demande une fois l'autorisation d'installer des applications.
 
-Ensuite, elle cherche une nouvelle version à l'ouverture, la télécharge, et l'installe quand vous la quittez. Play Protect peut demander votre accord pour une version qu'il ne connaît pas. Sur Android 10 et 11, l'accord est demandé à chaque fois.
+Quand une nouvelle version existe, une fenêtre s'ouvre au lancement avec la liste des nouveautés. « Installer » la télécharge et l'installe : l'application se ferme, il suffit de la rouvrir. « Plus tard » repose la question le lendemain. Rien n'est téléchargé sans votre accord.
+
+Play Protect peut bloquer une version qu'il ne connaît pas encore : touchez « Plus de détails », puis « Installer quand même ». Sur Android 10 et 11, Android demande aussi votre accord à chaque fois.
 
 En 2027, Google étendra au monde entier la [vérification des développeurs](https://developer.android.com/developer-verification) : une application non enregistrée ne pourra plus être installée ni mise à jour sans activer un mode avancé d'Android.
 
@@ -48,11 +50,11 @@ Version d'essai, qui s'installe à côté de la vraie :
 Nouvelle version pour tous les téléphones, une fois les changements enregistrés avec `git commit` :
 
 ```sh
-git tag v0.7 -m "Ce qui a changé"
-git push --atomic origin main v0.7
+git tag v0.9 -m "- Ce qui a changé"
+git push --atomic origin main v0.9
 ```
 
-GitHub construit l'application, attend l'accord du propriétaire, puis la signe et la publie. Le numéro vient de l'étiquette : rien d'autre à modifier.
+GitHub construit l'application, attend l'accord du propriétaire, puis la signe et la publie. Le numéro vient de l'étiquette, et son message est la liste des nouveautés que verront les téléphones, une par ligne commençant par « - ».
 
 La clé qui signe l'application est dans les secrets de l'environnement `publication`, qu'on ne peut pas relire, et sur l'ordinateur du propriétaire, dans `~/.config/relief-hiver/`. Sans elle, plus aucune mise à jour n'est possible : gardez-en une copie.
 

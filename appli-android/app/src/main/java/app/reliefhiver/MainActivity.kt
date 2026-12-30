@@ -15,7 +15,6 @@ import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import android.webkit.GeolocationPermissions
@@ -71,15 +70,14 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         visible = true
-        lienOuvert = false
         if (carte == null) ouvrir()
-        miseAJour.ouvrir()
+        miseAJour.ouvrir(retourDeLien = lienOuvert)
+        lienOuvert = false
     }
 
     override fun onStop() {
         visible = false
-        // Lien ouvert, écran éteint ou « Position » active : l'utilisateur n'a pas fini, l'application ne doit pas se fermer pour une mise à jour
-        miseAJour.quitter(libre = !isChangingConfigurations && !lienOuvert && !boussole.voulue && getSystemService(PowerManager::class.java).isInteractive)
+        miseAJour.quitter()
         super.onStop()
     }
 
@@ -109,6 +107,7 @@ class MainActivity : Activity() {
         super.onResume()
         carte?.onResume()
         boussole.regler(true)
+        miseAJour.reprendre()
     }
 
     override fun onPause() {

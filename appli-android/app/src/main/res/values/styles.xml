@@ -9,5 +9,9 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:alertDialogTheme">@style/Fenetre</item>
+    </style>
+    <style name="Fenetre" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/nuit</item>
     </style>
 </resources>
