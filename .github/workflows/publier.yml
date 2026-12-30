@@ -86,7 +86,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [ "$(gh api "repos/$GH_REPO/commits/tags/$ETIQUETTE" --jq .sha)" = "$GITHUB_SHA" ] || { echo "::error::L'étiquette $ETIQUETTE a été déplacée depuis la construction"; exit 1; }
+          [ "$(gh api "repos/$GH_REPO/commits/refs/tags/$ETIQUETTE" --jq .sha)" = "$GITHUB_SHA" ] || { echo "::error::L'étiquette $ETIQUETTE a été déplacée depuis la construction"; exit 1; }
           read -r type objet < <(gh api "repos/$GH_REPO/git/ref/tags/$ETIQUETTE" --jq '.object | "\(.type) \(.sha)"')
           if [ "$type" = tag ]; then gh api "repos/$GH_REPO/git/tags/$objet" --jq .message | sed '/^-----BEGIN/,$d' > notes.md; else : > notes.md; fi
           gh release create "$ETIQUETTE" --verify-tag --latest --title "Version ${ETIQUETTE#v}" --notes-file notes.md relief-hiver.apk version.json
